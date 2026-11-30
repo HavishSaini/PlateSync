@@ -1,0 +1,522 @@
+/* ─── Advanced Analytics View Styles ────────────────────────────────────────── */
+/* Follows PlateSync design tokens: Inter, charcoal/neutral surfaces, emerald    */
+/* accents (--accent), warm amber highlights, light & dark theme compatibility. */
+
+.analytics-section {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+
+/* ── Top Controls Bar ─────────────────────────────────────────────────────── */
+.analytics-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  padding: 18px 20px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+.analytics-toolbar-left h2 {
+  margin: 0;
+  font-size: 22px;
+  color: var(--text-primary);
+}
+
+.analytics-toolbar-left p {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.analytics-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.analytics-range-btn {
+  padding: 7px 13px;
+  border-radius: 7px;
+  border: 1px solid var(--border);
+  background: var(--ham-bg);
+  color: var(--text-secondary);
+  font-size: 12.5px;
+  font-weight: 700;
+  transition: all 0.15s;
+}
+
+.analytics-range-btn:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.analytics-range-btn.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #ffffff;
+}
+
+.analytics-custom-dates {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.analytics-custom-dates input[type="date"] {
+  padding: 6px 10px;
+  border-radius: 7px;
+  border: 1px solid var(--border);
+  background: var(--bg-card);
+  color: var(--text-primary);
+  font-size: 12.5px;
+  font-family: inherit;
+}
+
+/* ── Data Transparency Banner ─────────────────────────────────────────────── */
+.analytics-source-bar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  border-radius: 10px;
+  background: var(--notice-bg);
+  border: 1px solid var(--border);
+  font-size: 13px;
+  color: var(--notice-text);
+}
+
+.analytics-source-badges {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.source-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
+.source-pill.admin {
+  background: rgba(19, 122, 80, 0.16);
+  color: var(--accent);
+  border: 1px solid rgba(19, 122, 80, 0.35);
+}
+
+.source-pill.demo {
+  background: rgba(217, 119, 6, 0.15);
+  color: #d97706;
+  border: 1px solid rgba(217, 119, 6, 0.35);
+}
+
+[data-theme="dark"] .source-pill.demo {
+  color: var(--accent-warm, #D9B879);
+}
+
+.analytics-source-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.analytics-toggle-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  color: var(--text-primary);
+}
+
+.analytics-toggle-label input {
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+/* ── KPI Overview Grid ────────────────────────────────────────────────────── */
+.analytics-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 14px;
+}
+
+.analytics-kpi-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  transition: border-color 0.2s, background 0.25s;
+}
+
+.analytics-kpi-card:hover {
+  border-color: var(--accent);
+}
+
+.analytics-kpi-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.analytics-kpi-top small {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.6px;
+  color: var(--text-secondary);
+  text-transform: uppercase;
+}
+
+.analytics-kpi-icon {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--ham-bg);
+  color: var(--accent);
+  font-size: 13px;
+}
+
+.analytics-kpi-icon.warm {
+  color: #d97706;
+  background: rgba(217, 119, 6, 0.12);
+}
+
+.analytics-kpi-value {
+  font-size: 28px;
+  font-weight: 800;
+  color: var(--text-primary);
+  letter-spacing: -0.5px;
+}
+
+.analytics-kpi-value.accent {
+  color: var(--accent);
+}
+
+.analytics-kpi-value.warm {
+  color: #d97706;
+}
+
+[data-theme="dark"] .analytics-kpi-value.warm {
+  color: var(--accent-warm, #D9B879);
+}
+
+.analytics-kpi-sub {
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+/* ── Module Cards & Panels ────────────────────────────────────────────────── */
+.analytics-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 22px 24px;
+  transition: background 0.25s, border-color 0.25s;
+}
+
+.analytics-card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.analytics-card-header h3 {
+  margin: 0;
+  font-size: 19px;
+  color: var(--text-primary);
+}
+
+.analytics-card-header p {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.analytics-two-col {
+  display: grid;
+  grid-template-columns: 1.25fr 1fr;
+  gap: 20px;
+  align-items: start;
+}
+
+.analytics-chart-box {
+  width: 100%;
+  height: 300px;
+}
+
+.analytics-highlight-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.analytics-highlight-pill {
+  padding: 13px 16px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--ham-bg);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.analytics-highlight-pill small {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.6px;
+  color: var(--text-secondary);
+}
+
+.analytics-highlight-pill strong {
+  font-size: 17px;
+  color: var(--text-primary);
+}
+
+.analytics-highlight-pill span {
+  font-size: 12px;
+  color: var(--accent);
+  font-weight: 600;
+}
+
+/* ── Tables inside Analytics ──────────────────────────────────────────────── */
+.analytics-table-wrap {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  overflow-x: auto;
+  background: var(--bg-card);
+}
+
+.analytics-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  min-width: 520px;
+}
+
+.analytics-table th {
+  text-align: left;
+  padding: 11px 14px;
+  background: #176f4a;
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+}
+
+.analytics-table td {
+  padding: 11px 14px;
+  border-bottom: 1px solid var(--border);
+  color: var(--text-secondary);
+}
+
+.analytics-table tr:last-child td {
+  border-bottom: none;
+}
+
+.analytics-table td strong {
+  color: var(--text-primary);
+}
+
+/* ── Waste Entry Form ─────────────────────────────────────────────────────── */
+.waste-form-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.waste-form-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.waste-form-field label {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.waste-form-field input,
+.waste-form-field select {
+  padding: 9px 11px;
+  border-radius: 7px;
+  border: 1px solid var(--border);
+  background: var(--ham-bg);
+  color: var(--text-primary);
+  font-size: 13px;
+  font-family: inherit;
+}
+
+.waste-form-field input:focus,
+.waste-form-field select:focus {
+  outline: none;
+  border-color: var(--accent);
+  background: var(--bg-card);
+}
+
+.waste-preview-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  border-radius: 8px;
+  background: var(--ham-bg);
+  border: 1px solid var(--border);
+  margin-bottom: 14px;
+  font-size: 13px;
+}
+
+.waste-preview-metrics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px;
+}
+
+.waste-preview-metrics span {
+  color: var(--text-secondary);
+}
+
+.waste-preview-metrics strong {
+  color: var(--text-primary);
+}
+
+.waste-error-msg {
+  color: #dc2626;
+  font-size: 13px;
+  font-weight: 600;
+  margin: 6px 0 0;
+}
+
+.waste-insights-list {
+  margin: 14px 0 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+/* ── Sustainability & Assumptions ─────────────────────────────────────────── */
+.sustainability-impact-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 12px;
+}
+
+.sustainability-stat {
+  padding: 16px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--ham-bg);
+}
+
+.sustainability-stat small {
+  display: block;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  color: var(--text-secondary);
+  text-transform: uppercase;
+}
+
+.sustainability-stat strong {
+  display: block;
+  font-size: 24px;
+  color: var(--accent);
+  margin: 6px 0 3px;
+}
+
+.sustainability-stat span {
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.assumptions-box {
+  margin-top: 18px;
+  padding: 14px 16px;
+  border-radius: 10px;
+  border: 1px dashed var(--border);
+  background: var(--ham-bg);
+  font-size: 12.5px;
+  color: var(--text-secondary);
+  line-height: 1.55;
+}
+
+.assumptions-box strong {
+  color: var(--text-primary);
+}
+
+.analytics-empty {
+  padding: 36px 20px;
+  text-align: center;
+  border: 1px dashed var(--border);
+  border-radius: 10px;
+  color: var(--text-secondary);
+  font-size: 14px;
+}
+
+.icon-btn-danger {
+  background: transparent;
+  border: 1px solid var(--border);
+  color: #dc2626;
+  border-radius: 6px;
+  padding: 4px 8px;
+  font-size: 11.5px;
+  cursor: pointer;
+}
+
+.icon-btn-danger:hover {
+  background: rgba(220, 38, 38, 0.1);
+  border-color: #dc2626;
+}
+
+/* ── Responsive ───────────────────────────────────────────────────────────── */
+@media (max-width: 960px) {
+  .analytics-two-col {
+    grid-template-columns: 1fr;
+  }
+  .waste-form-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 700px) {
+  .analytics-kpi-grid {
+    grid-template-columns: 1fr;
+  }
+  .analytics-highlight-row,
+  .sustainability-impact-grid,
+  .waste-form-grid {
+    grid-template-columns: 1fr;
+  }
+}

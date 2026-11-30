@@ -22,6 +22,13 @@ import {
 } from '../../utils/attendanceStorage'
 import IssueReportView from '../issues/IssueReportView'
 import AdminIssueView from '../issues/AdminIssueView'
+import AnalyticsView from '../analytics/AnalyticsView'
+import {
+  MEAL_TYPES,
+  toLocalDateStr,
+  recordStudentAttendance,
+  getAttendanceLogs,
+} from '../../utils/analyticsStorage'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import {
   faCheck,
@@ -54,7 +61,7 @@ function getMealIcon(mealId) {
 }
 
 const studentTabs = ['Today\u2019s meals', 'My attendance', 'My impact', 'Report issue']
-const adminTabs   = ['Live demand', 'Mark attendance', 'Menu management', 'Waste analysis', 'Issue reports']
+const adminTabs   = ['Live demand', 'Analytics', 'Mark attendance', 'Menu management', 'Issue reports']
 
 // A booking is possible only during the 45 minutes before a meal starts.
 function getBookingInfo(meal, now) {
@@ -287,29 +294,120 @@ function Attendance({ bookings, meals = DEFAULT_MEALS }) {
 }
 
 function AdminView({ activeTab, user, currentTime }) {
-  const [attendance, setAttendance] = useState(0)
+  const todayStr = toLocalDateStr(new Date())
+  const [selectedMealId, setSelectedMealId] = useState(() => getAttendancePeriodInfo(new Date()).meal.id)
   const [rollNo, setRollNo] = useState('')
   const [notice, setNotice] = useState('')
+  const [noticeError, setNoticeError] = useState('')
+  const [attendanceTick, setAttendanceTick] = useState(0)
   const { addNotification } = useNotifications()
+
+  const sessionLogs = useMemo(
+    () => getAttendanceLogs({ date: todayStr, mealId: selectedMealId }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [todayStr, selectedMealId, attendanceTick]
+  )
 
   const markAttendance = (event) => {
     event.preventDefault()
-    if (!rollNo.trim()) return
-    setAttendance(attendance + 1)
-    setNotice(`${rollNo} marked as attended.`)
+    setNotice('')
+    setNoticeError('')
+    const res = recordStudentAttendance({
+      rollNo,
+      mealId: selectedMealId,
+      date: todayStr,
+    })
+
+    if (!res.success) {
+      setNoticeError(res.error)
+      return
+    }
+
+    setAttendanceTick(t => t + 1)
+    setNotice(`${res.log.rollNo} marked as attended for ${selectedMealId} (${todayStr}).`)
     addNotification({
       title: 'Attendance Marked',
-      message: `Student ${rollNo.trim()} has been marked as attended for today's meal.`,
+      message: `Student ${res.log.rollNo} has been marked as attended for ${selectedMealId} on ${todayStr}.`,
       category: 'announcement',
-      eventKey: `attendance_${user?.email}_${rollNo.trim()}_${Date.now()}`,
+      eventKey: `attendance_${user?.email}_${res.log.rollNo}_${selectedMealId}_${todayStr}`,
     })
+    window.dispatchEvent(new CustomEvent('plateSyncAnalyticsUpdate'))
     setRollNo('')
   }
 
+  if (activeTab === 'Analytics') return <AnalyticsView user={user} />
   if (activeTab === 'Issue reports') return <AdminIssueView user={user} />
   if (activeTab === 'Menu management') return <AdminMenuManagement currentTime={currentTime} user={user} />
-  if (activeTab === 'Mark attendance') return <section className="admin-form"><p className="section-label">MESS STAFF ACTION</p><h2>Mark student attendance</h2><p>Enter the student roll number after serving their booked meal.</p><form onSubmit={markAttendance}><label>Student roll number<input value={rollNo} onChange={event => setRollNo(event.target.value)} placeholder="Enter roll number" /></label><button className="primary-button"><FontAwesomeIcon icon={faCheck} style={{ marginRight: 6 }} />Mark attended</button></form>{notice && <p className="notice">{notice}</p>}<div className="attendance-total"><strong>{attendance}</strong><span>students marked attended in this session</span></div></section>
-  if (activeTab === 'Waste analysis') return <WasteAnalysis />
+  if (activeTab === 'Mark attendance') {
+    const mealName = MEAL_TYPES.find(m => m.id === selectedMealId)?.name || selectedMealId
+    return (
+      <section className="admin-form">
+        <p className="section-label">MESS STAFF ACTION</p>
+        <h2>Mark student attendance</h2>
+        <p>Select the meal session and enter the student roll number after serving their booked meal. Duplicate check-ins for the same meal session are automatically prevented.</p>
+        <form onSubmit={markAttendance} style={{ flexWrap: 'wrap' }}>
+          <label style={{ minWidth: 160 }}>
+            Meal session ({todayStr})
+            <select
+              value={selectedMealId}
+              onChange={e => {
+                setSelectedMealId(e.target.value)
+                setNotice('')
+                setNoticeError('')
+              }}
+              style={{
+                display: 'block',
+                marginTop: 6,
+                width: '100%',
+                padding: 11,
+                border: '1px solid var(--border)',
+                borderRadius: 7,
+                background: 'var(--bg-card)',
+                color: 'var(--text-primary)',
+              }}
+            >
+              {MEAL_TYPES.map(m => (
+                <option key={m.id} value={m.id}>{m.name}</option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Student roll number
+            <input
+              value={rollNo}
+              onChange={event => setRollNo(event.target.value)}
+              placeholder="Enter roll number"
+            />
+          </label>
+          <button className="primary-button">
+            <FontAwesomeIcon icon={faCheck} style={{ marginRight: 6 }} />Mark attended
+          </button>
+        </form>
+        {noticeError && (
+          <p className="notice" role="alert" style={{ background: 'rgba(220, 38, 38, 0.12)', color: '#dc2626' }}>
+            {noticeError}
+          </p>
+        )}
+        {notice && <p className="notice">{notice}</p>}
+        <div className="attendance-total">
+          <strong>{sessionLogs.length}</strong>
+          <span>students marked attended for {mealName} today ({todayStr})</span>
+        </div>
+        {sessionLogs.length > 0 && (
+          <div className="attendance-list" style={{ marginTop: 16 }}>
+            {sessionLogs.slice(0, 8).map(log => (
+              <div key={log.id}>
+                <span><strong>{log.rollNo}</strong></span>
+                <b className="confirmed">
+                  {new Date(log.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                </b>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+    )
+  }
   return <LiveDemand />
 }
 
@@ -1077,5 +1175,4 @@ function LiveDemand() {
   )
 }
 
-function WasteAnalysis() { const data=[['Breakfast','60 kg','42 kg','18 kg saved'],['Lunch','60 kg','39 kg','21 kg saved'],['Snacks','14 kg','9 kg','5 kg saved'],['Dinner','60 kg','41 kg','19 kg saved']]; return <section><p className="section-label">DAILY WASTE REVIEW</p><h2 className="analysis-title">Approximate food-waste analysis</h2><div className="demand-table"><div className="demand-head analysis"><span>Meal</span><span>Past waste</span><span>Estimated today</span><span>Potential saved</span></div>{data.map(row => <div className="demand-row analysis" key={row[0]}>{row.map(item => <span key={item}>{item}</span>)}</div>)}</div><p className="notice">Estimated daily saving with PlateSync: approximately 63 kg of food. These figures are project demo calculations based on your hostel's approximate data.</p></section> }
 function Summary({ title, value, detail }) { return <article><small>{title}</small><strong>{value}</strong><span>{detail}</span></article> }
