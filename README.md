@@ -39,8 +39,13 @@ The root cause is a lack of advance headcounts and disconnected communication be
   - Safely edit upcoming meal menus for the next eligible meal.
   - Automatic time-locking once student pre-booking commences to protect kitchen prep integrity.
   - Date-isolated overrides (`YYYY-MM-DD_mealId`) preventing today's completed meals from bleeding into tomorrow's schedule.
-- **Attendance Marker** — Roll-number-based check-in system for cafeteria staff at dining counters.
-- **Waste & Impact Analysis** — Log daily cooked vs. wasted kilograms to visualize cost losses and greenhouse benchmarks.
+- **Attendance Marker** — Roll-number-based check-in system for cafeteria staff at dining counters with persistent `localStorage` session logs and duplicate check-in prevention.
+- **Advanced Analytics** — Interactive Recharts-powered analytics suite featuring:
+  - **KPI Overview** (total bookings, actual attendance, attendance %, food cooked, food wasted, and waste %).
+  - **Meal Performance** comparisons across Breakfast, Lunch, Snacks, and Dinner with Most/Least Popular Meal highlights.
+  - **Food Waste Analytics** with validated waste logging, auto-calculated utilization %, meal-wise/trend charts, and reduction insights.
+  - **Historical Trends & Date-Range Filters** (`Today`, `Last 7 days`, `Last 30 days`, `This month`, `Custom`) with Daily/Weekly views.
+  - **Sustainability Impact** estimates (food saved, CO₂e avoided, water footprint saved) with transparent methodology disclosures and Demo vs. Admin data separation.
 - **Admin Issue Resolution Center** — Review, filter, update statuses (*Open ➔ In Progress ➔ Resolved*), and post official admin remarks on student issue tickets.
 
 ### 🔔 System-Wide Real-Time Notifications
@@ -91,6 +96,7 @@ The root cause is a lack of advance headcounts and disconnected communication be
 - **Context API & Events:** React Context (`NotificationContext`, `ToastContext`) + Custom Event-driven bus (`plateSyncMenuUpdate`, `plateSyncNotificationAdded`)
 - **Tooling & Bundler:** [Vite 8](https://vite.dev/) (Instant HMR and production bundle optimization)
 - **Typography & Icons:** [Inter Variable Font](https://fontsource.org/fonts/inter) + [Font Awesome](https://fontawesome.com/) icons
+- **Data Visualization:** [Recharts](https://recharts.org/) (Responsive bar, line, and donut charts)
 - **Styling:** Premium Vanilla CSS with tailored design tokens, modern charcoal & emerald dark mode palette, glassmorphism, and responsive clamp typography
 - **Linter & Static Analysis:** [Oxlint](https://oxc.rs/) (High-performance Rust-based linter)
 
@@ -123,6 +129,7 @@ PlateSync/
 │   │   │   └── ContactUs.css
 │   │   ├── home/                 # Landing page
 │   │   ├── dashboard/            # Student & Admin operational dashboard
+│   │   ├── analytics/            # Advanced AnalyticsView & charts (Recharts)
 │   │   ├── menu/                 # Weekly mess menu view
 │   │   ├── nutrition/            # Nutrition & allergen filtering view
 │   │   ├── notifications/        # NotificationCenter & ToastContainer
@@ -136,6 +143,7 @@ PlateSync/
 │   └── utils/
 │       ├── menuStorage.js        # Menu data, date-bound overrides & broadcast queue
 │       ├── attendanceStorage.js  # Demand forecasting & attendance records
+│       ├── analyticsStorage.js   # Analytics persistence, waste logs & sustainability calculations
 │       └── reportsStorage.js     # Issue reporting & resolution tracking
 ├── package.json
 └── vite.config.js
