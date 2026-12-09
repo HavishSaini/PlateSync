@@ -24,6 +24,7 @@ import IssueReportView from '../issues/IssueReportView'
 import AdminIssueView from '../issues/AdminIssueView'
 import AnalyticsView from '../analytics/AnalyticsView'
 import InventoryDashboard from '../inventory/InventoryDashboard'
+import ReportsDashboard from '../reports/ReportsDashboard'
 import {
   MEAL_TYPES,
   toLocalDateStr,
@@ -62,7 +63,7 @@ function getMealIcon(mealId) {
 }
 
 const studentTabs = ['Today\u2019s meals', 'My attendance', 'My impact', 'Report issue']
-const adminTabs   = ['Live demand', 'Analytics', 'Inventory Management', 'Mark attendance', 'Menu management', 'Issue reports']
+const adminTabs   = ['Live demand', 'Analytics', 'Inventory Management', 'Reports', 'Mark attendance', 'Menu management', 'Issue reports']
 
 // A booking is possible only during the 45 minutes before a meal starts.
 function getBookingInfo(meal, now) {
@@ -338,6 +339,7 @@ function AdminView({ activeTab, user, currentTime }) {
 
   if (activeTab === 'Analytics') return <AnalyticsView user={user} />
   if (activeTab === 'Inventory Management') return <InventoryDashboard user={user} />
+  if (activeTab === 'Reports') return <ReportsDashboard user={user} />
   if (activeTab === 'Issue reports') return <AdminIssueView user={user} />
   if (activeTab === 'Menu management') return <AdminMenuManagement currentTime={currentTime} user={user} />
   if (activeTab === 'Mark attendance') {

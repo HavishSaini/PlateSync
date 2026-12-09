@@ -47,6 +47,13 @@ The root cause is a lack of advance headcounts and disconnected communication be
   - **Historical Trends & Date-Range Filters** (`Today`, `Last 7 days`, `Last 30 days`, `This month`, `Custom`) with Daily/Weekly views.
   - **Sustainability Impact** estimates (food saved, CO₂e avoided, water footprint saved) with transparent methodology disclosures and Demo vs. Admin data separation.
 - **Admin Issue Resolution Center** — Review, filter, update statuses (*Open ➔ In Progress ➔ Resolved*), and post official admin remarks on student issue tickets.
+- **Reports Center (Downloadable PDF & CSV Reports)** —
+  - **9 Supported Report Types**: *Meal Booking Report*, *Attendance Report*, *Food Waste Report*, *Inventory Report* (current snapshot), *Stock Transaction Report*, *Meal Consumption Report*, *Sustainability Report*, *Issue Report*, and *Comprehensive Mess Operations Report*.
+  - **Export Formats**: Client-side **PDF** generation (`jspdf`, `jspdf-autotable`, `html2canvas`) with A4 auto-orientation, repeated table headers, page numbers, and chart snapshots; native **CSV** generation with UTF-8 BOM and formula-injection protection.
+  - **Contextual Filters**: Local calendar date ranges (*Today*, *Yesterday*, *Last 7 days*, *Last 30 days*, *This month*, *Last month*, *Custom*), meal filters, inventory category/stock status, transaction type/source, and issue status/priority.
+  - **Demonstration Data Handling**: Disabled by default; when enabled, demo records are explicitly tagged in previews, PDF notices, and CSV `Data Source` columns.
+  - **Report History**: Lightweight metadata stored in `localStorage` (`plateSyncReportHistory`) with one-click regeneration against current data and history clearing without touching operational records.
+  - **Frontend-Only Limitations**: All reporting runs read-only in the browser against `localStorage`; unavailable historical fields (such as student-level booking/cancellation timestamps or historical inventory snapshots) are surfaced transparently as `N/A`.
 
 ### 🔔 System-Wide Real-Time Notifications
 - **Broadcast Notification Engine** — When an admin saves a menu change or updates nutrition records, an event broadcast dispatches to all student notification centers and displays toast popups.
@@ -96,7 +103,7 @@ The root cause is a lack of advance headcounts and disconnected communication be
 - **Context API & Events:** React Context (`NotificationContext`, `ToastContext`) + Custom Event-driven bus (`plateSyncMenuUpdate`, `plateSyncNotificationAdded`)
 - **Tooling & Bundler:** [Vite 8](https://vite.dev/) (Instant HMR and production bundle optimization)
 - **Typography & Icons:** [Inter Variable Font](https://fontsource.org/fonts/inter) + [Font Awesome](https://fontawesome.com/) icons
-- **Data Visualization:** [Recharts](https://recharts.org/) (Responsive bar, line, and donut charts)
+- **Data Visualization & Export:** [Recharts](https://recharts.org/) (Responsive bar, line, and donut charts) + [jsPDF](https://github.com/parallax/jsPDF) / `jspdf-autotable` / `html2canvas` (Client-side PDF & CSV report exports)
 - **Styling:** Premium Vanilla CSS with tailored design tokens, modern charcoal & emerald dark mode palette, glassmorphism, and responsive clamp typography
 - **Linter & Static Analysis:** [Oxlint](https://oxc.rs/) (High-performance Rust-based linter)
 
@@ -130,6 +137,8 @@ PlateSync/
 │   │   ├── home/                 # Landing page
 │   │   ├── dashboard/            # Student & Admin operational dashboard
 │   │   ├── analytics/            # Advanced AnalyticsView & charts (Recharts)
+│   │   ├── inventory/            # Hybrid Inventory Management module
+│   │   ├── reports/              # Admin Reports Center (PDF & CSV exports, preview, history)
 │   │   ├── menu/                 # Weekly mess menu view
 │   │   ├── nutrition/            # Nutrition & allergen filtering view
 │   │   ├── notifications/        # NotificationCenter & ToastContainer
@@ -144,6 +153,11 @@ PlateSync/
 │       ├── menuStorage.js        # Menu data, date-bound overrides & broadcast queue
 │       ├── attendanceStorage.js  # Demand forecasting & attendance records
 │       ├── analyticsStorage.js   # Analytics persistence, waste logs & sustainability calculations
+│       ├── inventoryStorage.js   # Inventory, stock transactions & meal consumption storage
+│       ├── reportData.js         # Read-only report aggregation, filtering & limitations
+│       ├── pdfExport.js          # Client-side A4 PDF generation (jsPDF + autoTable)
+│       ├── csvExport.js          # Native UTF-8 CSV export with formula-injection protection
+│       ├── reportHistoryStorage.js # Lightweight report history metadata persistence
 │       └── reportsStorage.js     # Issue reporting & resolution tracking
 ├── package.json
 └── vite.config.js

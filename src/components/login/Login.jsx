@@ -11,7 +11,7 @@ import { useToast } from '../../context/ToastContext'
 import { login as loginAction } from '../../store/slices/authSlice'
 import './Login.css'
 
-export default function Login({ onNavigate, onLogin, signupSuccess: propSignupSuccess }) {
+export default function Login({ onLogin, signupSuccess: propSignupSuccess }) {
   const navigate = useNavigate()
   const location = useLocation()
   const dispatch = useDispatch()
