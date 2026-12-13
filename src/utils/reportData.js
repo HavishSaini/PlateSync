@@ -23,6 +23,10 @@ import {
   calculateLiveDemand,
 } from './attendanceStorage'
 import {
+  BOOKING_RECORDS_KEY,
+  LEGACY_BOOKINGS_KEY,
+} from './bookingStorage'
+import {
   INVENTORY_KEY,
   INVENTORY_TX_KEY,
   MEAL_CONSUMPTION_KEY,
@@ -192,14 +196,20 @@ function readMealConsumptionsReadOnly() {
   return safeReadArray(MEAL_CONSUMPTION_KEY)
 }
 
-function readDeviceBookingsReadOnly() {
+function readBookingRecordsReadOnly() {
+  return safeReadArray(BOOKING_RECORDS_KEY)
+    .filter(b => b.id && b.mealId)
+    .sort((a, b) => new Date(b.bookedAt || 0).getTime() - new Date(a.bookedAt || 0).getTime())
+}
+
+function readLegacyBookingsReadOnly() {
   try {
-    const raw = localStorage.getItem('plateSyncBookings')
-    if (!raw) return []
+    const raw = localStorage.getItem(LEGACY_BOOKINGS_KEY)
+    if (!raw) return null
     const parsed = JSON.parse(raw)
-    return Array.isArray(parsed) ? parsed : []
+    return parsed && typeof parsed === 'object' ? parsed : null
   } catch {
-    return []
+    return null
   }
 }
 
@@ -293,89 +303,111 @@ function getDemoNotice(includeDemoData, hasDemoRecords) {
 // ── Report Generators ────────────────────────────────────────────────────────
 
 function buildBookingReport({ bounds, mealFilter, includeDemoData }) {
-  const sessions = readSessionsReadOnly(includeDemoData).filter(
-    s => inDateRange(s.date, bounds) && matchesMealFilter(s.mealId, mealFilter)
+  const bookingRecords = readBookingRecordsReadOnly().filter(
+    b => inDateRange(b.mealDate, bounds) && matchesMealFilter(b.mealId, mealFilter)
   )
-  const deviceBookings = readDeviceBookingsReadOnly()
+  const demoSessions = includeDemoData
+    ? readSessionsReadOnly(true).filter(
+        s => s.source === 'demo' && inDateRange(s.date, bounds) && matchesMealFilter(s.mealId, mealFilter)
+      )
+    : []
+  const legacyInfo = readLegacyBookingsReadOnly()
 
-  const totalConfirmed = sessions.reduce((sum, s) => sum + (Number(s.bookings) || 0), 0)
-  const mealPerf = calculateMealPerformance(sessions)
-  const hasDemoRecords = sessions.some(s => s.source === 'demo')
+  const confirmedRecords = bookingRecords.filter(b => b.status === 'confirmed')
+  const cancelledRecords = bookingRecords.filter(b => b.status === 'cancelled')
+  const uniqueStudents = new Set(confirmedRecords.map(b => b.studentId).filter(Boolean)).size
 
-  // Daily trend
-  const dailyMap = new Map()
-  sessions.forEach(s => {
-    const cur = dailyMap.get(s.date) || { date: s.date, bookings: 0 }
-    cur.bookings += Number(s.bookings) || 0
-    dailyMap.set(s.date, cur)
-  })
-  const dailyTrend = Array.from(dailyMap.values()).sort((a, b) => a.date.localeCompare(b.date))
+  const totalDemoBookings = demoSessions.reduce((sum, s) => sum + (Number(s.bookings) || 0), 0)
+  const totalConfirmed = confirmedRecords.length + totalDemoBookings
+  const hasDemoRecords = demoSessions.length > 0
+
+  // Meal-wise counts for chart & top meal
+  const mealCounts = MEAL_TYPES.map(m => {
+    const actual = confirmedRecords.filter(b => b.mealId === m.id).length
+    const demo = demoSessions
+      .filter(s => s.mealId === m.id)
+      .reduce((sum, s) => sum + (Number(s.bookings) || 0), 0)
+    return { meal: m.name, bookings: actual + demo }
+  }).filter(m => matchesMealFilter(m.meal, mealFilter))
+
+  const topMeal = [...mealCounts].sort((a, b) => b.bookings - a.bookings)[0]
 
   const columns = [
-    { key: 'date', label: 'Date' },
+    { key: 'id', label: 'Booking ID' },
+    { key: 'mealDate', label: 'Meal Date' },
     { key: 'meal', label: 'Meal' },
-    { key: 'confirmedBookings', label: 'Confirmed Bookings', align: 'right' },
-    { key: 'cancelledBookings', label: 'Cancelled Bookings', align: 'right' },
-    { key: 'studentDetails', label: 'Student Details' },
-    { key: 'timestamps', label: 'Booking / Cancel Timestamps' },
+    { key: 'studentRef', label: 'Student (Roll / Email)' },
+    { key: 'status', label: 'Status' },
+    { key: 'bookedAt', label: 'Booked At' },
+    { key: 'cancelledAt', label: 'Cancelled At' },
     ...(includeDemoData ? [{ key: 'dataSource', label: 'Data Source' }] : []),
   ]
 
-  const rows = sessions.map(s => ({
-    date: s.date,
-    meal: normalizeMealName(s.mealId),
-    confirmedBookings: Number(s.bookings) || 0,
-    cancelledBookings: 'N/A',
-    studentDetails: 'N/A (aggregate session count)',
-    timestamps: 'N/A',
-    dataSource: s.source === 'demo' ? 'Demo' : 'Admin',
-  }))
+  const rows = [
+    ...bookingRecords.map(b => ({
+      id: b.id,
+      mealDate: b.mealDate,
+      meal: normalizeMealName(b.mealId),
+      studentRef: b.studentRollNo ? `${b.studentRollNo} (${b.studentEmail})` : b.studentEmail || 'N/A',
+      status: b.status === 'cancelled' ? 'Cancelled' : 'Confirmed',
+      bookedAt: b.bookedAt ? new Date(b.bookedAt).toLocaleString() : 'N/A',
+      cancelledAt: b.cancelledAt ? new Date(b.cancelledAt).toLocaleString() : '—',
+      dataSource: 'Student Booking',
+    })),
+    ...demoSessions.map(s => ({
+      id: s.id,
+      mealDate: s.date,
+      meal: normalizeMealName(s.mealId),
+      studentRef: `Aggregate (${s.bookings} demo plates)`,
+      status: 'Confirmed (Demo)',
+      bookedAt: 'N/A (Demo)',
+      cancelledAt: '—',
+      dataSource: 'Demo',
+    })),
+  ]
 
-  const activeMealBreakdown = mealPerf.meals
-    .filter(m => matchesMealFilter(m.mealName, mealFilter))
-    .map(m => ({ meal: m.mealName, bookings: m.bookings }))
+  const limitations = [
+    'Individual student booking records are sourced from centralized plateSyncBookingRecords with date, meal, status, and timestamps.',
+  ]
+  if (legacyInfo && Array.isArray(legacyInfo.items) && legacyInfo.items.length > 0) {
+    limitations.push(
+      `Legacy pre-migration plateSyncBookings (${legacyInfo.items.join(', ')}) are preserved separately in plateSyncLegacyBookings and excluded from verified counts because they lack student IDs and dates.`
+    )
+  }
+  if (includeDemoData) {
+    limitations.push(
+      `Demo sessions use baseline estimates (Breakfast: ${DEFAULT_BOOKINGS.breakfast}, Lunch: ${DEFAULT_BOOKINGS.lunch}, Snacks: ${DEFAULT_BOOKINGS.snacks}, Dinner: ${DEFAULT_BOOKINGS.dinner}) and are tagged as Demo.`
+    )
+  }
 
   return {
     reportType: 'booking',
     title: 'Meal Booking Report',
-    subtitle: 'Confirmed meal bookings, meal-wise totals, and daily booking trends',
+    subtitle: 'Confirmed and cancelled student meal bookings, timestamps, and meal-wise demand',
     dateBounds: bounds,
     isSnapshot: false,
     includeDemoData,
     hasDemoRecords,
     demoNotice: getDemoNotice(includeDemoData, hasDemoRecords),
-    limitations: [
-      'PlateSync stores student bookings on this device as a simple meal-ID array (plateSyncBookings) without per-student identities, dates, cancellation history, or timestamps.',
-      `Current local device booking toggles: ${deviceBookings.length > 0 ? deviceBookings.join(', ') : 'None'}.`,
-      `Admin-created daily sessions use baseline meal booking counts from attendanceStorage (Breakfast: ${DEFAULT_BOOKINGS.breakfast}, Lunch: ${DEFAULT_BOOKINGS.lunch}, Snacks: ${DEFAULT_BOOKINGS.snacks}, Dinner: ${DEFAULT_BOOKINGS.dinner}) when actual attendance is marked.`,
-      'Cancelled bookings, student-level booking lists, and booking/cancellation timestamps are unavailable in the current schema and are shown as N/A.',
-    ],
+    limitations,
     summaryCards: [
-      { label: 'Confirmed Bookings', value: formatNumber(totalConfirmed), detail: `${sessions.length} session(s)` },
-      { label: 'Cancelled Bookings', value: 'N/A', detail: 'Not tracked in localStorage' },
-      { label: 'Active Device Toggles', value: String(deviceBookings.length), detail: 'plateSyncBookings (today)' },
+      { label: 'Confirmed Bookings', value: formatNumber(totalConfirmed), detail: `${confirmedRecords.length} student record(s)` },
+      { label: 'Cancelled Bookings', value: formatNumber(cancelledRecords.length), detail: 'Preserved cancellation history' },
+      { label: 'Unique Students', value: String(uniqueStudents), detail: 'With confirmed bookings' },
       {
         label: 'Top Booked Meal',
-        value: mealPerf.mostPopularMeal ? mealPerf.mostPopularMeal.mealName : 'N/A',
-        detail: mealPerf.mostPopularMeal ? `${mealPerf.mostPopularMeal.bookings} bookings` : 'No session data',
+        value: topMeal && topMeal.bookings > 0 ? topMeal.meal : 'N/A',
+        detail: topMeal && topMeal.bookings > 0 ? `${topMeal.bookings} bookings` : 'No booking data',
       },
     ],
     columns,
     rows,
-    chartData: activeMealBreakdown.some(d => d.bookings > 0)
+    chartData: mealCounts.some(d => d.bookings > 0)
       ? {
           title: 'Meal-Wise Confirmed Bookings',
           type: 'bar',
           xKey: 'meal',
-          data: activeMealBreakdown,
-          series: [{ key: 'bookings', label: 'Bookings', color: '#138052' }],
-        }
-      : dailyTrend.length > 0
-      ? {
-          title: 'Daily Booking Trend',
-          type: 'bar',
-          xKey: 'date',
-          data: dailyTrend,
+          data: mealCounts,
           series: [{ key: 'bookings', label: 'Bookings', color: '#138052' }],
         }
       : null,
@@ -401,7 +433,10 @@ function buildAttendanceReport({ bounds, mealFilter, includeDemoData }) {
   checkInLogs.forEach(log => {
     const k = `${log.date}_${String(log.mealId || '').toLowerCase()}`
     const arr = logsByKey.get(k) || []
-    arr.push(log.rollNo)
+    const label = log.bookingStatus
+      ? `${log.rollNo} (${log.bookingStatus === 'booked' ? 'Booked' : 'Walk-in'})`
+      : log.rollNo
+    arr.push(label)
     logsByKey.set(k, arr)
   })
 

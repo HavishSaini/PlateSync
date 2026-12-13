@@ -17,9 +17,18 @@ import {
   getAllMenuDishes,
 } from '../../utils/menuStorage'
 import {
-  getAllLiveDemand,
-  DEFAULT_BOOKINGS,
+  getAllLiveDemandForDate,
+  getLiveDemandDemoMode,
+  setLiveDemandDemoMode,
 } from '../../utils/attendanceStorage'
+import {
+  createBooking,
+  cancelBooking,
+  getConfirmedBookings,
+  getStudentBookingHistory,
+  hasStudentBookedMeal,
+  countConfirmedBookings,
+} from '../../utils/bookingStorage'
 import IssueReportView from '../issues/IssueReportView'
 import AdminIssueView from '../issues/AdminIssueView'
 import AnalyticsView from '../analytics/AnalyticsView'
@@ -80,18 +89,44 @@ function formatTime(time) { return time.toLocaleTimeString([], { hour: 'numeric'
 
 // Build a stable event key for today's booking/cancel event
 function todayBookingKey(user, mealId, action) {
-  const today = new Date().toISOString().slice(0, 10) // YYYY-MM-DD
+  const today = toLocalDateStr(new Date())
   return `${user?.email}_${mealId}_${action}_${today}`
 }
 
 export default function Dashboard({ user, onHome, onLogout: _onLogout }) {
-  const [bookings, setBookings] = useState(() => JSON.parse(localStorage.getItem('plateSyncBookings')) || [])
+  const [bookingTick, setBookingTick] = useState(0)
   const [activeTab, setActiveTab] = useState(user?.role === 'admin' ? 'Live demand' : 'Today\u2019s meals')
   const [message, setMessage] = useState('')
   const [currentTime, setCurrentTime] = useState(new Date())
   const [todayMeals, setTodayMeals] = useState(() => getMealsForToday(new Date()))
+  const todayStr = toLocalDateStr(currentTime)
 
-  useEffect(() => localStorage.setItem('plateSyncBookings', JSON.stringify(bookings)), [bookings])
+  useEffect(() => {
+    const handleSync = () => setBookingTick(t => t + 1)
+    window.addEventListener('plateSyncBookingUpdate', handleSync)
+    window.addEventListener('plateSyncAnalyticsUpdate', handleSync)
+    window.addEventListener('storage', handleSync)
+    return () => {
+      window.removeEventListener('plateSyncBookingUpdate', handleSync)
+      window.removeEventListener('plateSyncAnalyticsUpdate', handleSync)
+      window.removeEventListener('storage', handleSync)
+    }
+  }, [])
+
+  const bookings = useMemo(
+    () => {
+      if (!user || user.role !== 'student') return []
+      return getConfirmedBookings({ mealDate: todayStr, studentId: user.email }).map(b => b.mealId)
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [user?.email, user?.role, todayStr, bookingTick]
+  )
+
+  const bookingHistory = useMemo(
+    () => (user?.role === 'student' ? getStudentBookingHistory(user) : []),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [user?.email, user?.role, bookingTick]
+  )
   useEffect(() => {
     const clock = setInterval(() => {
       const now = new Date()
@@ -173,8 +208,18 @@ export default function Dashboard({ user, onHome, onLogout: _onLogout }) {
       setMessage('This booking window is closed. You can only book in the 45 minutes before serving starts.')
       return
     }
-    const exists = bookings.includes(id)
-    setBookings(exists ? bookings.filter(item => item !== id) : [...bookings, id])
+    const currentToday = toLocalDateStr(new Date())
+    const exists = hasStudentBookedMeal(user, id, currentToday)
+    const res = exists
+      ? cancelBooking({ user, mealId: id, mealDate: currentToday })
+      : createBooking({ user, mealId: id, mealDate: currentToday })
+
+    if (!res.success) {
+      setMessage(res.error)
+      return
+    }
+
+    setBookingTick(t => t + 1)
     setMessage(exists ? 'Booking cancelled. The mess can update its estimate.' : 'Meal booked! Your plate is included in the demand estimate.')
 
     if (exists) {
@@ -191,7 +236,7 @@ export default function Dashboard({ user, onHome, onLogout: _onLogout }) {
         title: `${meal.name} Booked Successfully`,
         message: `You've confirmed your ${meal.name.toLowerCase()} — ${meal.time}. Your plate is counted in today's demand estimate.`,
         category: 'booking',
-        eventKey: todayBookingKey(user, id, 'book'),
+        eventKey: todayBookingKey(user, id, 'book_' + Date.now()),
         actionLabel: 'View Dashboard',
         actionPage: 'dashboard',
       })
@@ -221,26 +266,94 @@ export default function Dashboard({ user, onHome, onLogout: _onLogout }) {
       </div>
       {user.role === 'admin'
         ? <AdminView activeTab={activeTab} user={user} currentTime={currentTime} />
-        : <StudentView activeTab={activeTab} bookings={bookings} message={message} onBook={changeBooking} currentTime={currentTime} user={user} meals={todayMeals} />
+        : <StudentView activeTab={activeTab} bookings={bookings} bookingHistory={bookingHistory} message={message} onBook={changeBooking} currentTime={currentTime} user={user} meals={todayMeals} />
       }
     </section>
   )
 }
 
-function StudentView({ activeTab, bookings, message, onBook, currentTime, user, meals }) {
+function StudentView({ activeTab, bookings, bookingHistory = [], message, onBook, currentTime, user, meals }) {
   const savedFood = useMemo(() => (bookings.length * 0.35).toFixed(2), [bookings])
-  if (activeTab === 'My attendance') return <Attendance bookings={bookings} meals={meals} />
+  if (activeTab === 'My attendance') return <Attendance bookings={bookings} meals={meals} user={user} />
   if (activeTab === 'My impact') return <section className="impact-view"><p className="section-label">YOUR RESPONSIBILITY SCORE</p><h2>Every booking makes a difference.</h2><div className="impact-score"><strong>{Math.min(100, 80 + bookings.length * 5)}<small>/100</small></strong><p>Your score grows when you book thoughtfully and attend your confirmed meals.</p></div><div className="summary-grid"><Summary title="MEALS BOOKED" value={`${bookings.length} / 4`} detail="for today"/><Summary title="ESTIMATED FOOD SAVED" value={`${savedFood} kg`} detail="from your bookings"/><Summary title="DAILY HOSTEL TARGET" value="194 kg" detail="average waste to reduce"/></div></section>
   if (activeTab === 'Report issue') return <IssueReportView user={user} />
-  return <><div className="summary-grid"><Summary title="MEALS BOOKED" value={`${bookings.length} / 4`} detail="for today"/><Summary title="ESTIMATED FOOD SAVED" value={`${savedFood} kg`} detail="based on your bookings"/><Summary title="BOOKING WINDOW" value="45 min" detail="only before the meal starts"/></div>{message && <p className="notice">{message}</p>}<div className="dashboard-head"><div><p className="section-label">TODAY'S MESS MENU</p><h2>Choose meals responsibly</h2></div><p>Real-time booking opens only during the 45 minutes before each meal.</p></div><div className="dashboard-meals">{meals.map(meal => <MealCard key={meal.id} meal={meal} booked={bookings.includes(meal.id)} onBook={onBook} bookingInfo={getBookingInfo(meal, currentTime)} />)}</div></>
+  return (
+    <>
+      <div className="summary-grid">
+        <Summary title="MEALS BOOKED" value={`${bookings.length} / 4`} detail="for today" />
+        <Summary title="ESTIMATED FOOD SAVED" value={`${savedFood} kg`} detail="based on your bookings" />
+        <Summary title="BOOKING WINDOW" value="45 min" detail="only before the meal starts" />
+      </div>
+      {message && <p className="notice">{message}</p>}
+      <div className="dashboard-head">
+        <div>
+          <p className="section-label">TODAY'S MESS MENU</p>
+          <h2>Choose meals responsibly</h2>
+        </div>
+        <p>Real-time booking opens only during the 45 minutes before each meal.</p>
+      </div>
+      <div className="dashboard-meals">
+        {meals.map(meal => (
+          <MealCard
+            key={meal.id}
+            meal={meal}
+            booked={bookings.includes(meal.id)}
+            onBook={onBook}
+            bookingInfo={getBookingInfo(meal, currentTime)}
+          />
+        ))}
+      </div>
+      {bookingHistory.length > 0 && (
+        <section style={{ marginTop: 32 }}>
+          <p className="section-label">YOUR BOOKING HISTORY</p>
+          <div className="attendance-list">
+            {bookingHistory.slice(0, 8).map(b => (
+              <div key={b.id}>
+                <span>
+                  <strong style={{ textTransform: 'capitalize' }}>{b.mealId}</strong>
+                  <span style={{ fontSize: 12, color: 'var(--text-secondary)', marginLeft: 8 }}>
+                    {b.mealDate} · {new Date(b.bookedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                  </span>
+                </span>
+                <b className={b.status === 'confirmed' ? 'confirmed' : 'pending'}>
+                  {b.status === 'confirmed'
+                    ? 'Confirmed'
+                    : `Cancelled (${new Date(b.cancelledAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })})`}
+                </b>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+    </>
+  )
 }
 
-function Attendance({ bookings, meals = DEFAULT_MEALS }) {
+function Attendance({ bookings, meals = DEFAULT_MEALS, user }) {
   const [periodInfo, setPeriodInfo] = useState(() => getAttendancePeriodInfo(new Date()))
   const [diffSeconds, setDiffSeconds] = useState(() => {
     const info = getAttendancePeriodInfo(new Date())
     return Math.max(0, Math.floor((info.targetTime.getTime() - Date.now()) / 1000))
   })
+  const [attTick, setAttTick] = useState(0)
+
+  useEffect(() => {
+    const handleSync = () => setAttTick(t => t + 1)
+    window.addEventListener('plateSyncAnalyticsUpdate', handleSync)
+    window.addEventListener('storage', handleSync)
+    return () => {
+      window.removeEventListener('plateSyncAnalyticsUpdate', handleSync)
+      window.removeEventListener('storage', handleSync)
+    }
+  }, [])
+
+  const todayStr = toLocalDateStr(new Date())
+  const myRoll = String(user?.rollNo || '').trim().toLowerCase()
+  const todayLogs = useMemo(
+    () => getAttendanceLogs({ date: todayStr }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [todayStr, attTick]
+  )
 
   useEffect(() => {
     const tick = () => {
@@ -276,6 +389,25 @@ function Attendance({ bookings, meals = DEFAULT_MEALS }) {
         {meals.map(meal => {
           const isBooked = bookings.includes(meal.id)
           const isCurrentActive = periodInfo.status === 'active' && periodInfo.meal.id === meal.id
+          const myCheckIn = myRoll
+            ? todayLogs.find(
+                l => l.mealId === meal.id && String(l.rollNo || '').trim().toLowerCase() === myRoll
+              )
+            : null
+
+          let statusText = 'Not booked'
+          let statusClass = 'pending'
+          if (myCheckIn) {
+            const checkInTime = new Date(myCheckIn.timestamp).toLocaleTimeString([], {
+              hour: '2-digit',
+              minute: '2-digit',
+            })
+            statusText = `Attended (${myCheckIn.bookingStatus === 'booked' ? 'Booked' : 'Walk-in'} · ${checkInTime})`
+            statusClass = 'confirmed'
+          } else if (isBooked) {
+            statusText = 'Confirmed — show at counter'
+            statusClass = 'confirmed'
+          }
 
           return (
             <div key={meal.id} style={isCurrentActive ? { borderColor: 'var(--accent)', background: 'rgba(19, 122, 80, 0.08)' } : undefined}>
@@ -284,8 +416,8 @@ function Attendance({ bookings, meals = DEFAULT_MEALS }) {
                 <span style={{ fontSize: 12, color: 'var(--text-secondary)', marginLeft: 8 }}>({meal.time})</span>
                 {isCurrentActive && <span style={{ marginLeft: 8, fontSize: 11, background: '#137a50', color: '#fff', padding: '2px 6px', borderRadius: 4, fontWeight: 700 }}>Serving Now</span>}
               </span>
-              <b className={isBooked ? 'confirmed' : 'pending'}>
-                {isBooked ? 'Confirmed — show at counter' : 'Not booked'}
+              <b className={statusClass}>
+                {statusText}
               </b>
             </div>
           )
@@ -395,13 +527,21 @@ function AdminView({ activeTab, user, currentTime }) {
         {notice && <p className="notice">{notice}</p>}
         <div className="attendance-total">
           <strong>{sessionLogs.length}</strong>
-          <span>students marked attended for {mealName} today ({todayStr})</span>
+          <span>
+            students marked attended for {mealName} today ({todayStr}) · Confirmed bookings:{' '}
+            <strong>{countConfirmedBookings({ mealDate: todayStr, mealId: selectedMealId })}</strong>
+          </span>
         </div>
         {sessionLogs.length > 0 && (
           <div className="attendance-list" style={{ marginTop: 16 }}>
             {sessionLogs.slice(0, 8).map(log => (
               <div key={log.id}>
-                <span><strong>{log.rollNo}</strong></span>
+                <span>
+                  <strong>{log.rollNo}</strong>
+                  <span className="demand-estimate-tag" style={{ marginLeft: 8 }}>
+                    {log.bookingStatus === 'booked' ? 'Booked' : 'Walk-in'}
+                  </span>
+                </span>
                 <b className="confirmed">
                   {new Date(log.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                 </b>
@@ -1094,9 +1234,41 @@ function AdminMenuManagement({ currentTime, user }) {
 // ─── Live Demand Component with 10% Historical Actual Attendance Buffer ───────
 
 function LiveDemand() {
-  const demandList = useMemo(() => getAllLiveDemand(DEFAULT_BOOKINGS, 0.91), [])
+  const [selectedDate, setSelectedDate] = useState(() => toLocalDateStr(new Date()))
+  const [demoMode, setDemoMode] = useState(() => getLiveDemandDemoMode())
+  const [demandTick, setDemandTick] = useState(0)
+
+  useEffect(() => {
+    const handleSync = () => {
+      setDemoMode(getLiveDemandDemoMode())
+      setDemandTick(t => t + 1)
+    }
+    window.addEventListener('plateSyncBookingUpdate', handleSync)
+    window.addEventListener('plateSyncAnalyticsUpdate', handleSync)
+    window.addEventListener('plateSyncDemandPrefsUpdate', handleSync)
+    window.addEventListener('storage', handleSync)
+    return () => {
+      window.removeEventListener('plateSyncBookingUpdate', handleSync)
+      window.removeEventListener('plateSyncAnalyticsUpdate', handleSync)
+      window.removeEventListener('plateSyncDemandPrefsUpdate', handleSync)
+      window.removeEventListener('storage', handleSync)
+    }
+  }, [])
+
+  const handleToggleDemoMode = (checked) => {
+    setDemoMode(checked)
+    setLiveDemandDemoMode(checked)
+  }
+
+  const demandList = useMemo(
+    () => getAllLiveDemandForDate(selectedDate, 0.91, { includeDemo: demoMode }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [selectedDate, demoMode, demandTick]
+  )
 
   const totalBookings = demandList.reduce((acc, row) => acc + row.bookings, 0)
+  const totalActual = demandList.reduce((acc, row) => acc + row.actualBookings, 0)
+  const totalSimulated = demandList.reduce((acc, row) => acc + row.simulatedBookings, 0)
   const totalExpected = demandList.reduce((acc, row) => acc + row.expectedAttendance, 0)
   const totalPrepare  = demandList.reduce((acc, row) => acc + row.recommendedServings, 0)
 
@@ -1107,17 +1279,77 @@ function LiveDemand() {
   return (
     <>
       <div className="summary-grid">
-        <Summary title="TOTAL BOOKINGS" value={totalBookings} detail="across all 4 meals" />
+        <Summary
+          title={demoMode ? 'COMBINED DEMAND (DEMO + ACTUAL)' : 'CONFIRMED BOOKINGS'}
+          value={totalBookings}
+          detail={
+            demoMode
+              ? `${totalSimulated} simulated + ${totalActual} actual · ${selectedDate}`
+              : `Actual confirmed for ${selectedDate}`
+          }
+        />
         <Summary title="EXPECTED ATTENDANCE" value={totalExpected} detail="based on 91% historical rate" />
         <Summary title="RECOMMENDED SERVINGS" value={totalPrepare} detail="includes 10% historical safety buffer" />
       </div>
 
       <div className="dashboard-head">
         <div>
-          <p className="section-label">LIVE PREPARATION ESTIMATES</p>
+          <p className="section-label">
+            LIVE PREPARATION ESTIMATES
+            {demoMode && (
+              <span
+                className="demand-estimate-tag"
+                title="Demo Mode adds simulated baseline bookings to actual confirmed student bookings without modifying booking, attendance, or analytics records."
+                style={{ marginLeft: 8 }}
+              >
+                Demo Mode
+              </span>
+            )}
+          </p>
           <h2>Recommended Servings per Meal</h2>
         </div>
-        <p>10% safety buffer is dynamically calculated from average historical actual attendance.</p>
+        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 14 }}>
+          <label
+            title="When enabled, adds simulated baseline bookings to actual confirmed bookings for demonstration. Disabled shows actual student bookings only."
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 7,
+              fontSize: 12.5,
+              fontWeight: 700,
+              color: 'var(--text-primary)',
+              cursor: 'pointer',
+              padding: '7px 11px',
+              borderRadius: 7,
+              border: '1px solid var(--border)',
+              background: 'var(--bg-card)',
+            }}
+          >
+            <input
+              type="checkbox"
+              checked={demoMode}
+              onChange={e => handleToggleDemoMode(e.target.checked)}
+              style={{ accentColor: 'var(--accent)', cursor: 'pointer' }}
+            />
+            <span>Demo Mode</span>
+          </label>
+          <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12.5, fontWeight: 700, color: 'var(--text-primary)' }}>
+            <span>Meal Date:</span>
+            <input
+              type="date"
+              value={selectedDate}
+              onChange={e => setSelectedDate(e.target.value || toLocalDateStr(new Date()))}
+              style={{
+                padding: '7px 10px',
+                border: '1px solid var(--border)',
+                borderRadius: 7,
+                background: 'var(--bg-card)',
+                color: 'var(--text-primary)',
+                fontFamily: 'inherit',
+              }}
+            />
+          </label>
+        </div>
       </div>
 
       <div className="demand-table">
@@ -1136,7 +1368,20 @@ function LiveDemand() {
               <strong>{row.mealName}</strong>
               {row.isEstimate && <span className="demand-estimate-tag">Estimate</span>}
             </span>
-            <span>{row.bookings}</span>
+            <span
+              title={
+                demoMode
+                  ? `${row.simulatedBookings} simulated + ${row.actualBookings} actual confirmed`
+                  : `${row.actualBookings} actual confirmed`
+              }
+            >
+              {row.bookings}
+              {demoMode && row.actualBookings > 0 && (
+                <span className="demand-estimate-tag" style={{ marginLeft: 6 }}>
+                  +{row.actualBookings} actual
+                </span>
+              )}
+            </span>
             <span>{row.attendanceRatePercent}</span>
             <span>{row.expectedAttendance}</span>
             <span>{row.avgHistoricalAttendance !== null ? row.avgHistoricalAttendance : '—'}</span>

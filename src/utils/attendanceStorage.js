@@ -7,7 +7,11 @@
 //   Recommended Servings = Expected Attendance + Safety Buffer
 // ---------------------------------------------------------------------------
 
+import { countConfirmedBookings } from './bookingStorage'
+
 const HISTORICAL_ATTENDANCE_KEY = 'plateSyncHistoricalAttendance'
+const DAILY_SESSIONS_KEY = 'plateSyncDailySessions'
+const LIVE_DEMAND_DEMO_KEY = 'plateSyncLiveDemandDemoMode'
 const DEFAULT_ATTENDANCE_RATE = 0.91 // 91% historical attendance rate
 
 /**
@@ -56,11 +60,47 @@ export function saveHistoricalAttendanceData(data) {
 
 /**
  * Retrieve past completed actual attendance records for a specific meal type.
- * Excludes today's in-progress or future sessions.
+ * Prefers genuine completed admin sessions (`date < today`) when available,
+ * falling back to `plateSyncHistoricalAttendance` / baseline defaults.
  */
-export function getMealHistoricalAttendance(mealId) {
+export function getMealHistoricalAttendance(mealId, now = new Date()) {
+  const targetMeal = mealId?.toLowerCase()
+  if (!targetMeal) return []
+
+  const todayStr = (() => {
+    const y = now.getFullYear()
+    const m = String(now.getMonth() + 1).padStart(2, '0')
+    const d = String(now.getDate()).padStart(2, '0')
+    return `${y}-${m}-${d}`
+  })()
+
+  try {
+    const raw = localStorage.getItem(DAILY_SESSIONS_KEY)
+    if (raw) {
+      const sessions = JSON.parse(raw)
+      if (Array.isArray(sessions)) {
+        const realPast = sessions
+          .filter(
+            s =>
+              s &&
+              s.source === 'admin' &&
+              s.mealId === targetMeal &&
+              s.date &&
+              s.date < todayStr &&
+              Number(s.actualAttendance) > 0
+          )
+          .map(s => Number(s.actualAttendance))
+        if (realPast.length > 0) {
+          return realPast
+        }
+      }
+    }
+  } catch {
+    // fallback to baseline historical data
+  }
+
   const all = getHistoricalAttendanceData()
-  const records = all[mealId?.toLowerCase()]
+  const records = all[targetMeal]
   if (!Array.isArray(records) || records.length === 0) {
     return []
   }
@@ -152,5 +192,62 @@ export function getAllLiveDemand(bookingsMap = DEFAULT_BOOKINGS, rate = DEFAULT_
       bookings,
       rate,
     })
+  })
+}
+
+export function getLiveDemandDemoMode() {
+  try {
+    const raw = localStorage.getItem(LIVE_DEMAND_DEMO_KEY)
+    if (raw === null) return true // Enabled by default on first use
+    return raw === 'true'
+  } catch {
+    return true
+  }
+}
+
+export function setLiveDemandDemoMode(enabled) {
+  try {
+    localStorage.setItem(LIVE_DEMAND_DEMO_KEY, String(Boolean(enabled)))
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('plateSyncDemandPrefsUpdate'))
+    }
+  } catch {
+    // silently ignore storage errors
+  }
+}
+
+/**
+ * Calculate live demand for a specific calendar date using genuine confirmed
+ * booking counts from centralized bookingStorage, optionally combined with
+ * simulated baseline bookings when Demo Mode is enabled.
+ */
+export function getAllLiveDemandForDate(
+  mealDate,
+  rate = DEFAULT_ATTENDANCE_RATE,
+  { includeDemo = false } = {}
+) {
+  const mealDefs = [
+    { id: 'breakfast', name: 'Breakfast' },
+    { id: 'lunch',     name: 'Lunch' },
+    { id: 'snacks',    name: 'Snacks' },
+    { id: 'dinner',    name: 'Dinner' },
+  ]
+
+  return mealDefs.map(m => {
+    const actualBookings = countConfirmedBookings({ mealDate, mealId: m.id })
+    const simulatedBookings = includeDemo ? (DEFAULT_BOOKINGS[m.id] || 0) : 0
+    const combinedBookings = simulatedBookings + actualBookings
+    const result = calculateLiveDemand({
+      mealId: m.id,
+      mealName: m.name,
+      bookings: combinedBookings,
+      rate,
+    })
+    return {
+      ...result,
+      actualBookings,
+      simulatedBookings,
+      includeDemo: Boolean(includeDemo),
+    }
   })
 }

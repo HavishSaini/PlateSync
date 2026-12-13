@@ -38,6 +38,7 @@ import {
   addWasteRecord,
   deleteWasteRecord,
   getDailySessions,
+  getAttendanceLogs,
   resetDemoAnalyticsData,
   getDateRangeBounds,
   filterRecordsByDateRange,
@@ -47,6 +48,7 @@ import {
   calculateHistoricalTrends,
   calculateSustainabilityMetrics,
 } from '../../utils/analyticsStorage'
+import { getAllBookings } from '../../utils/bookingStorage'
 import './AnalyticsView.css'
 
 const RANGE_OPTIONS = [
@@ -100,9 +102,11 @@ export default function AnalyticsView({ user }) {
   useEffect(() => {
     const handleSync = () => setRefreshTick(t => t + 1)
     window.addEventListener('plateSyncAnalyticsUpdate', handleSync)
+    window.addEventListener('plateSyncBookingUpdate', handleSync)
     window.addEventListener('storage', handleSync)
     return () => {
       window.removeEventListener('plateSyncAnalyticsUpdate', handleSync)
+      window.removeEventListener('plateSyncBookingUpdate', handleSync)
       window.removeEventListener('storage', handleSync)
     }
   }, [])
@@ -143,10 +147,32 @@ export default function AnalyticsView({ user }) {
     [allWasteRecords, rangeKey, customStart, customEnd]
   )
 
+  const filteredBookings = useMemo(
+    () =>
+      getAllBookings().filter(
+        b => b.mealDate >= rangeBounds.startDate && b.mealDate <= rangeBounds.endDate
+      ),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [rangeBounds, refreshTick]
+  )
+  const filteredAttendanceLogs = useMemo(
+    () =>
+      filterRecordsByDateRange(getAttendanceLogs(), rangeKey, customStart, customEnd),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [rangeKey, customStart, customEnd, refreshTick]
+  )
+
   // Derived Analytics
   const kpis = useMemo(
-    () => calculateAnalyticsKPIs({ sessions: filteredSessions, wasteRecords: filteredWaste }),
-    [filteredSessions, filteredWaste]
+    () =>
+      calculateAnalyticsKPIs({
+        sessions: filteredSessions,
+        wasteRecords: filteredWaste,
+        bookings: filteredBookings,
+        attendanceLogs: filteredAttendanceLogs,
+        includeDemoData,
+      }),
+    [filteredSessions, filteredWaste, filteredBookings, filteredAttendanceLogs, includeDemoData]
   )
   const mealPerf = useMemo(
     () => calculateMealPerformance(filteredSessions),
@@ -323,7 +349,9 @@ export default function AnalyticsView({ user }) {
             </span>
           </div>
           <strong className="analytics-kpi-value">{kpis.totalBookings.toLocaleString()}</strong>
-          <span className="analytics-kpi-sub">Confirmed student plates</span>
+          <span className="analytics-kpi-sub">
+            Confirmed plates · {kpis.cancelledBookings} cancelled
+          </span>
         </article>
 
         <article className="analytics-kpi-card">
@@ -336,7 +364,9 @@ export default function AnalyticsView({ user }) {
           <strong className="analytics-kpi-value accent">
             {kpis.actualAttendance.toLocaleString()}
           </strong>
-          <span className="analytics-kpi-sub">Served at mess counter</span>
+          <span className="analytics-kpi-sub">
+            {kpis.walkInCount} walk-in · No-shows: {kpis.noShowCount !== null ? kpis.noShowCount : 'N/A'}
+          </span>
         </article>
 
         <article className="analytics-kpi-card">

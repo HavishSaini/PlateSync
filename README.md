@@ -34,7 +34,12 @@ The root cause is a lack of advance headcounts and disconnected communication be
 - **Issue Reporting Hub** — Submit quality, hygiene, or shortage complaints with photos, priority levels, and track administrative resolution in real-time.
 
 ### 🧑‍🍳 Mess Admin Portal
-- **Live Demand Forecasting** — Real-time verified booking counts vs. historical baselines to calibrate kitchen production batches.
+- **Live Demand Forecasting** — Real-time verified confirmed booking counts from centralized `bookingStorage.js` (`plateSyncBookingRecords`) per meal and date, combined with the 91% expected attendance rate and 10% historical actual attendance safety buffer.
+- **Centralized Booking & Attendance Architecture** —
+  - Per-student, date-isolated booking records (`confirmed` / `cancelled`) with timestamps and preserved cancellation history.
+  - Idempotent migration of legacy `plateSyncBookings` meal-ID arrays into `plateSyncLegacyBookings` without fabricating student identities or dates.
+  - Roll-number attendance check-ins automatically tagged as `Booked` or `Walk-in`, feeding live session snapshots and same-origin multi-tab sync (`plateSyncBookingUpdate`, `storage` events).
+  - *Frontend-only limitation*: All persistence runs locally in the browser (`localStorage`), so cross-device synchronization and server-enforced authorization are not supported.
 - **Dynamic Menu Management** —
   - Safely edit upcoming meal menus for the next eligible meal.
   - Automatic time-locking once student pre-booking commences to protect kitchen prep integrity.
@@ -151,6 +156,7 @@ PlateSync/
 │   │   └── ToastContext.jsx        # Dynamic toast dispatch system
 │   └── utils/
 │       ├── menuStorage.js        # Menu data, date-bound overrides & broadcast queue
+│       ├── bookingStorage.js     # Centralized student/date booking records & legacy migration
 │       ├── attendanceStorage.js  # Demand forecasting & attendance records
 │       ├── analyticsStorage.js   # Analytics persistence, waste logs & sustainability calculations
 │       ├── inventoryStorage.js   # Inventory, stock transactions & meal consumption storage

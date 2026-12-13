@@ -8,6 +8,7 @@ import {
   DEFAULT_BOOKINGS,
   DEFAULT_HISTORICAL_ATTENDANCE,
 } from './attendanceStorage'
+import { getConfirmedBookings } from './bookingStorage'
 import { DEFAULT_MEALS } from './menuStorage'
 
 const WASTE_RECORDS_KEY = 'plateSyncWasteRecords'
@@ -358,11 +359,18 @@ export function recordStudentAttendance({
     }
   }
 
+  const confirmedForSession = getConfirmedBookings({ mealDate: date, mealId })
+  const matchedBooking = confirmedForSession.find(
+    b => b.studentRollNo && b.studentRollNo.toLowerCase() === normalizedRoll
+  )
+
   const newLog = {
     id: `att_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
     date,
     mealId,
     rollNo: cleanRoll,
+    bookingStatus: matchedBooking ? 'booked' : 'walk-in',
+    bookingId: matchedBooking ? matchedBooking.id : null,
     timestamp: new Date().toISOString(),
     source: 'admin',
   }
@@ -370,22 +378,27 @@ export function recordStudentAttendance({
   const updatedLogs = [newLog, ...logs]
   writeStorage(ATTENDANCE_LOGS_KEY, updatedLogs)
 
-  // Count total admin-marked logs for this (date, mealId)
-  const sessionLogsCount = updatedLogs.filter(
-    l => l.date === date && l.mealId === mealId
-  ).length
+  // Count total, booked, and walk-in admin-marked logs for this (date, mealId)
+  const sessionLogs = updatedLogs.filter(l => l.date === date && l.mealId === mealId)
+  const sessionLogsCount = sessionLogs.length
+  const bookedAttendanceCount = sessionLogs.filter(l => l.bookingStatus === 'booked').length
+  const walkInAttendanceCount = sessionLogs.filter(l => l.bookingStatus !== 'booked').length
 
-  // Update or create an admin-sourced session record for this date + mealId
+  // Update or create an admin-sourced session snapshot for this date + mealId
   const sessions = readStorageArray(DAILY_SESSIONS_KEY) || []
   const adminIdx = sessions.findIndex(
     s => s.date === date && s.mealId === mealId && s.source === 'admin'
   )
 
-  const defaultBookingsForMeal = DEFAULT_BOOKINGS[mealId] || 150
+  const confirmedCount = confirmedForSession.length
   if (adminIdx >= 0) {
     sessions[adminIdx] = {
       ...sessions[adminIdx],
+      bookings: confirmedCount,
       actualAttendance: sessionLogsCount,
+      bookedAttendanceCount,
+      walkInAttendanceCount,
+      snapshotAt: new Date().toISOString(),
     }
   } else {
     // Replace any demo session for that exact date+mealId when admin begins live tracking
@@ -396,8 +409,11 @@ export function recordStudentAttendance({
       id: `admin_sess_${date}_${mealId}`,
       date,
       mealId,
-      bookings: defaultBookingsForMeal,
+      bookings: confirmedCount,
       actualAttendance: sessionLogsCount,
+      bookedAttendanceCount,
+      walkInAttendanceCount,
+      snapshotAt: new Date().toISOString(),
       source: 'admin',
     })
     writeStorage(DAILY_SESSIONS_KEY, filteredSessions)
@@ -458,14 +474,51 @@ export function filterRecordsByDateRange(records, rangeKey, customStart, customE
 
 // ── Analytics Aggregations ───────────────────────────────────────────────────
 
-export function calculateAnalyticsKPIs({ sessions = [], wasteRecords = [] }) {
-  const totalBookings = sessions.reduce((sum, s) => sum + (Number(s.bookings) || 0), 0)
+export function calculateAnalyticsKPIs({
+  sessions = [],
+  wasteRecords = [],
+  bookings = null,
+  attendanceLogs = null,
+  includeDemoData = true,
+}) {
+  const sessionBookings = sessions.reduce((sum, s) => sum + (Number(s.bookings) || 0), 0)
+  const confirmedFromStore = Array.isArray(bookings)
+    ? bookings.filter(b => b.status === 'confirmed').length
+    : null
+  const cancelledBookings = Array.isArray(bookings)
+    ? bookings.filter(b => b.status === 'cancelled').length
+    : 0
+
+  // When demo data is excluded and bookingStorage records exist, use genuine confirmed bookings
+  const totalBookings =
+    !includeDemoData && confirmedFromStore !== null
+      ? Math.max(confirmedFromStore, sessionBookings)
+      : sessionBookings
+
   const actualAttendance = sessions.reduce(
     (sum, s) => sum + (Number(s.actualAttendance) || 0),
     0
   )
   const attendancePercent =
     totalBookings > 0 ? +((actualAttendance / totalBookings) * 100).toFixed(1) : 0
+
+  const walkInCount = Array.isArray(attendanceLogs)
+    ? attendanceLogs.filter(l => l.bookingStatus === 'walk-in').length
+    : sessions.reduce((sum, s) => sum + (Number(s.walkInAttendanceCount) || 0), 0)
+
+  // Compute no-shows only for completed past sessions (date < today) with bookings > 0
+  const todayStr = toLocalDateStr(new Date())
+  const completedSessions = sessions.filter(s => s.date && s.date < todayStr && Number(s.bookings) > 0)
+  const noShowCount =
+    completedSessions.length > 0
+      ? completedSessions.reduce((sum, s) => {
+          const attendedBooked =
+            s.bookedAttendanceCount !== undefined
+              ? Number(s.bookedAttendanceCount)
+              : Number(s.actualAttendance) || 0
+          return sum + Math.max(0, Number(s.bookings) - attendedBooked)
+        }, 0)
+      : null
 
   const totalFoodCookedKg = +wasteRecords
     .reduce((sum, w) => sum + (Number(w.foodCookedKg) || 0), 0)
@@ -480,15 +533,19 @@ export function calculateAnalyticsKPIs({ sessions = [], wasteRecords = [] }) {
 
   const adminRecordCount =
     sessions.filter(s => s.source === 'admin').length +
-    wasteRecords.filter(w => w.source === 'admin').length
+    wasteRecords.filter(w => w.source === 'admin').length +
+    (Array.isArray(bookings) ? bookings.length : 0)
   const demoRecordCount =
     sessions.filter(s => s.source === 'demo').length +
     wasteRecords.filter(w => w.source === 'demo').length
 
   return {
     totalBookings,
+    cancelledBookings,
     actualAttendance,
     attendancePercent,
+    walkInCount,
+    noShowCount,
     totalFoodCookedKg,
     totalFoodWastedKg,
     foodWastePercent,
