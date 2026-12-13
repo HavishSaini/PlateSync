@@ -49,6 +49,13 @@ import {
   calculateSustainabilityMetrics,
 } from '../../utils/analyticsStorage'
 import { getAllBookings } from '../../utils/bookingStorage'
+import {
+  getFeedbackByDateRange,
+  calculateAverageRatings,
+  calculateMealWiseFeedback,
+  calculateFeedbackParticipation,
+  calculateFeedbackTrends,
+} from '../../utils/feedbackStorage'
 import './AnalyticsView.css'
 
 const RANGE_OPTIONS = [
@@ -103,10 +110,12 @@ export default function AnalyticsView({ user }) {
     const handleSync = () => setRefreshTick(t => t + 1)
     window.addEventListener('plateSyncAnalyticsUpdate', handleSync)
     window.addEventListener('plateSyncBookingUpdate', handleSync)
+    window.addEventListener('plateSyncFeedbackUpdate', handleSync)
     window.addEventListener('storage', handleSync)
     return () => {
       window.removeEventListener('plateSyncAnalyticsUpdate', handleSync)
       window.removeEventListener('plateSyncBookingUpdate', handleSync)
+      window.removeEventListener('plateSyncFeedbackUpdate', handleSync)
       window.removeEventListener('storage', handleSync)
     }
   }, [])
@@ -190,6 +199,22 @@ export default function AnalyticsView({ user }) {
     () => calculateSustainabilityMetrics({ wasteRecords: filteredWaste }),
     [filteredWaste]
   )
+
+  const feedbackMetrics = useMemo(() => {
+    const list = getFeedbackByDateRange({
+      startDate: rangeBounds.startDate,
+      endDate: rangeBounds.endDate,
+      includeDemo: includeDemoData,
+    })
+    const avg = calculateAverageRatings(list)
+    const mealWise = calculateMealWiseFeedback(list)
+    const trends = calculateFeedbackTrends(list)
+    const participation = calculateFeedbackParticipation({
+      feedbackList: list.filter(f => f.source !== 'demo'),
+      attendanceLogs: filteredAttendanceLogs,
+    })
+    return { list, avg, mealWise, trends, participation }
+  }, [rangeBounds, includeDemoData, filteredAttendanceLogs])
 
   // Live preview for waste form
   const formPreview = useMemo(() => {
@@ -890,7 +915,7 @@ export default function AnalyticsView({ user }) {
               </div>
             </div>
 
-            <div className="assumptions-box">
+              <div className="assumptions-box">
               <FontAwesomeIcon icon={faLeaf} style={{ color: 'var(--accent)', marginRight: 6 }} />
               <strong>Methodology &amp; Estimation Assumptions:</strong> Environmental metrics are{' '}
               <em>estimates</em>, not direct physical measurements. Food saved is calculated by
@@ -900,6 +925,105 @@ export default function AnalyticsView({ user }) {
               per kg of food waste, water footprint uses{' '}
               {sustainability.assumptions.waterLitersPerKgWaste.toLocaleString()} L/kg, and meal
               equivalents assume {sustainability.assumptions.avgMealWeightKg} kg per plated meal.
+            </div>
+          </>
+        )}
+      </section>
+
+      {/* ── F. Meal Satisfaction & Feedback Analytics ── */}
+      <section className="analytics-card">
+        <div className="analytics-card-header">
+          <div>
+            <p className="section-label">MEAL SATISFACTION ANALYTICS</p>
+            <h3>Student Feedback &amp; Rating Performance</h3>
+            <p>
+              Reuses centralized feedback ratings for {rangeBounds.label}.
+            </p>
+          </div>
+        </div>
+
+        {feedbackMetrics.avg.count === 0 ? (
+          <div className="analytics-empty">
+            No meal feedback submissions recorded in this period.
+          </div>
+        ) : (
+          <>
+            <div className="analytics-highlight-row" style={{ gridTemplateColumns: 'repeat(4, 1fr)' }}>
+              <div className="analytics-highlight-pill">
+                <small>OVERALL SATISFACTION</small>
+                <strong>{feedbackMetrics.avg.overallAvg} / 5</strong>
+                <span>{feedbackMetrics.avg.count} review(s)</span>
+              </div>
+              <div className="analytics-highlight-pill">
+                <small>PARTICIPATION RATE</small>
+                <strong>
+                  {feedbackMetrics.participation.participationRate !== null
+                    ? `${feedbackMetrics.participation.participationRate}%`
+                    : 'N/A'}
+                </strong>
+                <span>
+                  {feedbackMetrics.participation.feedbackCount} / {feedbackMetrics.participation.attendedCount} attended
+                </span>
+              </div>
+              <div className="analytics-highlight-pill">
+                <small>HIGHEST-RATED MEAL</small>
+                <strong>
+                  {feedbackMetrics.mealWise.highestRatedMeal
+                    ? feedbackMetrics.mealWise.highestRatedMeal.mealName
+                    : 'N/A'}
+                </strong>
+                <span>
+                  {feedbackMetrics.mealWise.highestRatedMeal
+                    ? `${feedbackMetrics.mealWise.highestRatedMeal.overallAvg}★ avg`
+                    : 'No data'}
+                </span>
+              </div>
+              <div className="analytics-highlight-pill">
+                <small>LOWEST-RATED CATEGORY</small>
+                <strong>
+                  {feedbackMetrics.avg.lowestCategory
+                    ? feedbackMetrics.avg.lowestCategory.category
+                    : 'N/A'}
+                </strong>
+                <span>
+                  {feedbackMetrics.avg.lowestCategory
+                    ? `${feedbackMetrics.avg.lowestCategory.avg}★ avg`
+                    : 'No data'}
+                </span>
+              </div>
+            </div>
+
+            <div className="analytics-two-col">
+              <div className="analytics-chart-box">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={feedbackMetrics.mealWise.meals}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
+                    <XAxis dataKey="mealName" stroke="var(--text-secondary)" fontSize={12} />
+                    <YAxis domain={[0, 5]} stroke="var(--text-secondary)" fontSize={12} />
+                    <Tooltip contentStyle={TOOLTIP_STYLE} />
+                    <Bar dataKey="overallAvg" name="Avg Rating" fill={CHART_COLORS.emerald} radius={[5, 5, 0, 0]} />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+
+              <div className="analytics-chart-box">
+                <ResponsiveContainer width="100%" height="100%">
+                  <LineChart data={feedbackMetrics.trends}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
+                    <XAxis dataKey="label" stroke="var(--text-secondary)" fontSize={12} />
+                    <YAxis domain={[0, 5]} stroke="var(--text-secondary)" fontSize={12} />
+                    <Tooltip contentStyle={TOOLTIP_STYLE} />
+                    <Line
+                      type="monotone"
+                      dataKey="overallAvg"
+                      name="Satisfaction Trend"
+                      stroke={CHART_COLORS.amber}
+                      strokeWidth={2.5}
+                      dot={{ r: 3 }}
+                    />
+                  </LineChart>
+                </ResponsiveContainer>
+              </div>
             </div>
           </>
         )}

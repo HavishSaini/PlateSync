@@ -44,6 +44,13 @@ import {
   OPEN_STATUSES,
   getAllReports,
 } from './reportsStorage'
+import {
+  getFeedbackByDateRange,
+  calculateAverageRatings,
+  calculateRatingDistribution,
+  calculateMealWiseFeedback,
+  calculateFeedbackParticipation,
+} from './feedbackStorage'
 
 export const REPORT_TYPES = [
   {
@@ -87,9 +94,14 @@ export const REPORT_TYPES = [
     description: 'Submitted mess issues, categories, priorities, statuses, and resolution rates.',
   },
   {
+    id: 'feedback',
+    label: 'Meal Feedback Report',
+    description: 'Overall & category ratings, star distributions, meal satisfaction, and written reviews.',
+  },
+  {
     id: 'comprehensive',
     label: 'Comprehensive Mess Operations Report',
-    description: 'Combined executive summary across bookings, attendance, waste, inventory, and issues.',
+    description: 'Combined executive summary across bookings, attendance, waste, inventory, feedback, and issues.',
   },
 ]
 
@@ -141,6 +153,11 @@ export const REPORT_FILTER_CONFIG = {
     demoToggle: false,
     issueStatus: true,
     issuePriority: true,
+  },
+  feedback: {
+    dateRange: true,
+    meal: true,
+    demoToggle: true,
   },
   comprehensive: {
     dateRange: true,
@@ -1135,6 +1152,115 @@ function buildIssueReport({ bounds, issueStatusFilter, issuePriorityFilter }) {
   }
 }
 
+function buildFeedbackReport({ bounds, mealFilter, includeDemoData }) {
+  const feedbackList = getFeedbackByDateRange({
+    startDate: bounds.startDate,
+    endDate: bounds.endDate,
+    includeDemo: includeDemoData,
+  }).filter(f => matchesMealFilter(f.mealId, mealFilter))
+
+  const hasDemoRecords = feedbackList.some(f => f.source === 'demo')
+  const avg = calculateAverageRatings(feedbackList)
+  const dist = calculateRatingDistribution(feedbackList)
+  const mealWise = calculateMealWiseFeedback(feedbackList)
+
+  const attendanceLogs = getAttendanceLogs().filter(
+    l => inDateRange(l.date, bounds) && matchesMealFilter(l.mealId, mealFilter)
+  )
+  const participation = calculateFeedbackParticipation({
+    feedbackList: feedbackList.filter(f => f.source !== 'demo'),
+    attendanceLogs,
+  })
+
+  const columns = [
+    { key: 'mealDate', label: 'Meal Date' },
+    { key: 'meal', label: 'Meal Type' },
+    { key: 'overallRating', label: 'Overall (1-5)', align: 'right' },
+    { key: 'tasteRating', label: 'Taste', align: 'right' },
+    { key: 'foodQualityRating', label: 'Quality', align: 'right' },
+    { key: 'hygieneRating', label: 'Hygiene', align: 'right' },
+    { key: 'portionSizeRating', label: 'Portion', align: 'right' },
+    { key: 'comment', label: 'Written Feedback' },
+    { key: 'submittedAt', label: 'Submission Date' },
+    ...(includeDemoData ? [{ key: 'dataSource', label: 'Data Source' }] : []),
+  ]
+
+  const rows = feedbackList.map(fb => ({
+    mealDate: fb.mealDate,
+    meal: normalizeMealName(fb.mealId),
+    overallRating: fb.overallRating,
+    tasteRating: fb.tasteRating,
+    foodQualityRating: fb.foodQualityRating,
+    hygieneRating: fb.hygieneRating,
+    portionSizeRating: fb.portionSizeRating,
+    comment: fb.comment || '—',
+    submittedAt: fb.createdAt ? toLocalDateStr(new Date(fb.createdAt)) : 'N/A',
+    dataSource: fb.source === 'demo' ? 'Demo' : 'Student',
+  }))
+
+  const starDistSummary = dist.stars.map(s => `${s.star}★:${s.count}`).join(', ')
+  const catAvgSummary = avg.categoryAverages.map(c => `${c.category}: ${c.avg}`).join(' | ')
+
+  return {
+    reportType: 'feedback',
+    title: 'Meal Feedback Report',
+    subtitle: 'Student satisfaction ratings, category averages, star distribution, and written reviews',
+    dateBounds: bounds,
+    isSnapshot: false,
+    includeDemoData,
+    hasDemoRecords,
+    demoNotice: getDemoNotice(includeDemoData, hasDemoRecords),
+    limitations: [
+      'Student names, emails, and roll numbers are excluded from Meal Feedback Reports for privacy.',
+      avg.count > 0
+        ? `Category averages — ${catAvgSummary}. Star distribution — ${starDistSummary}.`
+        : 'No feedback submissions matched the selected filters.',
+    ],
+    summaryCards: [
+      {
+        label: 'Average Overall Rating',
+        value: avg.overallAvg !== null ? `${avg.overallAvg} / 5` : 'N/A',
+        detail: `${avg.count} submission(s)`,
+      },
+      {
+        label: 'Positive / Negative',
+        value:
+          dist.positivePercent !== null
+            ? `${dist.positivePercent}% / ${dist.negativePercent}%`
+            : 'N/A',
+        detail: `${dist.positiveCount} pos · ${dist.neutralCount} neu · ${dist.negativeCount} neg`,
+      },
+      {
+        label: 'Participation Rate',
+        value: participation.participationRate !== null ? `${participation.participationRate}%` : 'N/A',
+        detail: `${participation.feedbackCount} / ${participation.attendedCount} attended`,
+      },
+      {
+        label: 'Highest / Lowest Meal',
+        value:
+          mealWise.highestRatedMeal && mealWise.lowestRatedMeal
+            ? `${mealWise.highestRatedMeal.mealName} / ${mealWise.lowestRatedMeal.mealName}`
+            : 'N/A',
+        detail: mealWise.highestRatedMeal
+          ? `${mealWise.highestRatedMeal.overallAvg}★ vs ${mealWise.lowestRatedMeal.overallAvg}★`
+          : 'Insufficient data',
+      },
+    ],
+    columns,
+    rows,
+    chartData: mealWise.meals.some(m => m.hasData)
+      ? {
+          title: 'Meal-Wise Average Rating (1-5)',
+          type: 'bar',
+          xKey: 'mealName',
+          data: mealWise.meals,
+          series: [{ key: 'overallAvg', label: 'Avg Rating', color: '#138052' }],
+        }
+      : null,
+    recordCount: rows.length,
+  }
+}
+
 function buildComprehensiveReport(params) {
   const booking = buildBookingReport(params)
   const attendance = buildAttendanceReport(params)
@@ -1144,8 +1270,13 @@ function buildComprehensiveReport(params) {
   const transactions = buildStockTransactionReport(params)
   const mealConsumption = buildMealConsumptionReport(params)
   const issues = buildIssueReport(params)
+  const feedback = buildFeedbackReport(params)
 
-  const hasDemoRecords = booking.hasDemoRecords || attendance.hasDemoRecords || waste.hasDemoRecords
+  const hasDemoRecords =
+    booking.hasDemoRecords ||
+    attendance.hasDemoRecords ||
+    waste.hasDemoRecords ||
+    feedback.hasDemoRecords
 
   const allLimitations = Array.from(
     new Set([
@@ -1154,6 +1285,7 @@ function buildComprehensiveReport(params) {
       ...inventory.limitations,
       ...sustainability.limitations,
       ...issues.limitations,
+      ...feedback.limitations,
     ])
   )
 
@@ -1166,6 +1298,7 @@ function buildComprehensiveReport(params) {
     { id: 'transactions', title: '7. Stock Movement Summary', ...transactions },
     { id: 'meal_consumption', title: '8. Meal-Wise Ingredient Consumption', ...mealConsumption },
     { id: 'issues', title: '9. Issue Resolution Statistics', ...issues },
+    { id: 'feedback', title: '10. Meal Feedback & Satisfaction', ...feedback },
   ]
 
   const totalRecordCount = sections.reduce((sum, sec) => sum + sec.recordCount, 0)
@@ -1251,6 +1384,9 @@ export function generateReportData({
       break
     case 'issues':
       report = buildIssueReport(params)
+      break
+    case 'feedback':
+      report = buildFeedbackReport(params)
       break
     case 'comprehensive':
       report = buildComprehensiveReport(params)

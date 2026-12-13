@@ -32,6 +32,10 @@ The root cause is a lack of advance headcounts and disconnected communication be
   - Interactive Allergen Safety Shield: instantly flag dishes containing Dairy, Gluten, Nuts, Soy, etc.
 - **My Impact Dashboard** — Track personal attendance, meals saved from waste, and equivalent CO₂ footprint reductions.
 - **Issue Reporting Hub** — Submit quality, hygiene, or shortage complaints with photos, priority levels, and track administrative resolution in real-time.
+- **Meal Feedback & Ratings** —
+  - Attendance-gated 1–5 star ratings across 5 required categories (*Overall Experience*, *Taste*, *Food Quality*, *Hygiene*, *Portion Size*) plus optional written feedback (up to 500 characters).
+  - Unlocks only after an attended meal's serving period ends and stays editable within a 24-hour window (`FEEDBACK_WINDOW_HOURS`), storing historical served menu snapshots.
+  - Deduplicated **Notification Center** reminders generated when an attended meal ends while the app is active or reopened.
 
 ### 🧑‍🍳 Mess Admin Portal
 - **Live Demand Forecasting** — Real-time verified confirmed booking counts from centralized `bookingStorage.js` (`plateSyncBookingRecords`) per meal and date, combined with the 91% expected attendance rate and 10% historical actual attendance safety buffer.
@@ -52,6 +56,7 @@ The root cause is a lack of advance headcounts and disconnected communication be
   - **Historical Trends & Date-Range Filters** (`Today`, `Last 7 days`, `Last 30 days`, `This month`, `Custom`) with Daily/Weekly views.
   - **Sustainability Impact** estimates (food saved, CO₂e avoided, water footprint saved) with transparent methodology disclosures and Demo vs. Admin data separation.
 - **Admin Issue Resolution Center** — Review, filter, update statuses (*Open ➔ In Progress ➔ Resolved*), and post official admin remarks on student issue tickets.
+- **Admin Meal Feedback Dashboard** — View 7 satisfaction KPIs, 6 Recharts visualizations (trends, meal-wise averages, category averages, 1–5★ distribution, volume, sentiment), filters, and read-only reviews with student identities hidden in the UI and downloadable **Meal Feedback Report** (PDF/CSV). (*Frontend-only privacy limitation*: hiding student PII in the UI/reports does not provide cryptographic anonymity or cross-device sync in browser `localStorage`.)
 - **Reports Center (Downloadable PDF & CSV Reports)** —
   - **9 Supported Report Types**: *Meal Booking Report*, *Attendance Report*, *Food Waste Report*, *Inventory Report* (current snapshot), *Stock Transaction Report*, *Meal Consumption Report*, *Sustainability Report*, *Issue Report*, and *Comprehensive Mess Operations Report*.
   - **Export Formats**: Client-side **PDF** generation (`jspdf`, `jspdf-autotable`, `html2canvas`) with A4 auto-orientation, repeated table headers, page numbers, and chart snapshots; native **CSV** generation with UTF-8 BOM and formula-injection protection.
@@ -143,6 +148,7 @@ PlateSync/
 │   │   ├── dashboard/            # Student & Admin operational dashboard
 │   │   ├── analytics/            # Advanced AnalyticsView & charts (Recharts)
 │   │   ├── inventory/            # Hybrid Inventory Management module
+│   │   ├── feedback/             # Student & Admin Meal Feedback & Ratings module
 │   │   ├── reports/              # Admin Reports Center (PDF & CSV exports, preview, history)
 │   │   ├── menu/                 # Weekly mess menu view
 │   │   ├── nutrition/            # Nutrition & allergen filtering view
@@ -160,6 +166,7 @@ PlateSync/
 │       ├── attendanceStorage.js  # Demand forecasting & attendance records
 │       ├── analyticsStorage.js   # Analytics persistence, waste logs & sustainability calculations
 │       ├── inventoryStorage.js   # Inventory, stock transactions & meal consumption storage
+│       ├── feedbackStorage.js    # Attendance-gated meal feedback, 24h window & satisfaction metrics
 │       ├── reportData.js         # Read-only report aggregation, filtering & limitations
 │       ├── pdfExport.js          # Client-side A4 PDF generation (jsPDF + autoTable)
 │       ├── csvExport.js          # Native UTF-8 CSV export with formula-injection protection

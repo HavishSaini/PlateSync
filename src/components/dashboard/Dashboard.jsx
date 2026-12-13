@@ -34,6 +34,9 @@ import AdminIssueView from '../issues/AdminIssueView'
 import AnalyticsView from '../analytics/AnalyticsView'
 import InventoryDashboard from '../inventory/InventoryDashboard'
 import ReportsDashboard from '../reports/ReportsDashboard'
+import StudentFeedbackView from '../feedback/StudentFeedbackView'
+import AdminFeedbackView from '../feedback/AdminFeedbackView'
+import { getPendingFeedbackReminders } from '../../utils/feedbackStorage'
 import {
   MEAL_TYPES,
   toLocalDateStr,
@@ -71,8 +74,8 @@ function getMealIcon(mealId) {
   }
 }
 
-const studentTabs = ['Today\u2019s meals', 'My attendance', 'My impact', 'Report issue']
-const adminTabs   = ['Live demand', 'Analytics', 'Inventory Management', 'Reports', 'Mark attendance', 'Menu management', 'Issue reports']
+const studentTabs = ['Today\u2019s meals', 'My attendance', 'Meal feedback', 'My impact', 'Report issue']
+const adminTabs   = ['Live demand', 'Analytics', 'Inventory Management', 'Meal Feedback', 'Reports', 'Mark attendance', 'Menu management', 'Issue reports']
 
 // A booking is possible only during the 45 minutes before a meal starts.
 function getBookingInfo(meal, now) {
@@ -151,6 +154,23 @@ export default function Dashboard({ user, onHome, onLogout: _onLogout }) {
 
   // Notifications
   const { addNotification } = useNotifications()
+
+  // Sync deduplicated feedback reminders when an attended meal ends
+  useEffect(() => {
+    if (!user || user.role !== 'student') return
+    const pending = getPendingFeedbackReminders(user, currentTime)
+    pending.forEach(item => {
+      addNotification({
+        title: `Rate Today's ${item.mealName}`,
+        message: `Your attendance was recorded for ${item.mealName} (${item.mealDate}). Share your meal feedback within 24 hours.`,
+        category: 'reminder',
+        eventKey: `feedback_reminder_${user.email}_${item.mealDate}_${item.mealId}`,
+        actionLabel: 'Give Feedback',
+        actionPage: 'dashboard',
+      })
+    })
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.email, user?.role, currentTime, bookingTick])
 
   // Seed one-time welcome notification for new users
   const welcomeSeeded = useRef(false)
@@ -275,6 +295,7 @@ export default function Dashboard({ user, onHome, onLogout: _onLogout }) {
 function StudentView({ activeTab, bookings, bookingHistory = [], message, onBook, currentTime, user, meals }) {
   const savedFood = useMemo(() => (bookings.length * 0.35).toFixed(2), [bookings])
   if (activeTab === 'My attendance') return <Attendance bookings={bookings} meals={meals} user={user} />
+  if (activeTab === 'Meal feedback') return <StudentFeedbackView user={user} />
   if (activeTab === 'My impact') return <section className="impact-view"><p className="section-label">YOUR RESPONSIBILITY SCORE</p><h2>Every booking makes a difference.</h2><div className="impact-score"><strong>{Math.min(100, 80 + bookings.length * 5)}<small>/100</small></strong><p>Your score grows when you book thoughtfully and attend your confirmed meals.</p></div><div className="summary-grid"><Summary title="MEALS BOOKED" value={`${bookings.length} / 4`} detail="for today"/><Summary title="ESTIMATED FOOD SAVED" value={`${savedFood} kg`} detail="from your bookings"/><Summary title="DAILY HOSTEL TARGET" value="194 kg" detail="average waste to reduce"/></div></section>
   if (activeTab === 'Report issue') return <IssueReportView user={user} />
   return (
@@ -471,6 +492,7 @@ function AdminView({ activeTab, user, currentTime }) {
 
   if (activeTab === 'Analytics') return <AnalyticsView user={user} />
   if (activeTab === 'Inventory Management') return <InventoryDashboard user={user} />
+  if (activeTab === 'Meal Feedback') return <AdminFeedbackView />
   if (activeTab === 'Reports') return <ReportsDashboard user={user} />
   if (activeTab === 'Issue reports') return <AdminIssueView user={user} />
   if (activeTab === 'Menu management') return <AdminMenuManagement currentTime={currentTime} user={user} />
