@@ -418,11 +418,22 @@ export function prepareReportSummaryContext({ report }) {
   return {
     reportType: report.reportType,
     title: report.title,
+    subtitle: report.subtitle || '',
     dateBounds: report.dateBounds,
+    isSnapshot: Boolean(report.isSnapshot),
     includeDemoData: Boolean(report.includeDemoData),
     hasDemoRecords: Boolean(report.hasDemoRecords),
+    appliedFilters: report.appliedFilters || {},
     summaryCards: Array.isArray(report.summaryCards) ? report.summaryCards : [],
     recordCount: report.recordCount || 0,
+    sectionSummaries: Array.isArray(report.sections)
+      ? report.sections.map(sec => ({
+          id: sec.id,
+          title: sec.title,
+          recordCount: sec.recordCount || 0,
+          summaryCards: Array.isArray(sec.summaryCards) ? sec.summaryCards : [],
+        }))
+      : undefined,
     limitations: Array.isArray(report.limitations) ? report.limitations : [],
   }
 }

@@ -293,6 +293,16 @@ PlateSync integrates **Google Gemini** (`@google/genai`) through a shared, priva
   - **Optional Demo Consumption History**: Non-mutating in-memory demonstration consumption toggle (`plateSyncInventoryDemoPrefs`) for academic showcasing without modifying real inventory or transactions.
 - **Dismissible AI Panels (`AIInsightsPanel.jsx`)**: All 5 AI panels (*PlateSync Intelligence*, *AI Preparation Recommendations*, *AI Feedback Summary*, *AI Community Impact Insights*, and *AI Inventory Assistant*) include a top-right **Close (`X`)** button that collapses insights without deleting cached/state results, altering filters, or triggering new Gemini calls, plus stale-data detection when underlying data or filters change.
 
+### Phase 4 AI Modules (Conversational Assistant & Report Executive Summaries)
+- **PlateSync AI Assistant (`src/components/ai/assistant/`)**:
+  - **Admin-Only Floating Launcher (`AIAssistantLauncher.jsx`)**: Mounted in `App.jsx` for authenticated administrators across Dashboard tabs and Beyond the Plate (hidden for students, guests, `/login`, `/signup`).
+  - **Context-Aware Data Selection (`src/utils/aiAssistantContext.js`)**: Deterministically classifies questions, follow-up turns, and the active route to pull only compact, PII-free summaries from Analytics, Live Demand, Inventory (`inventoryForecasting.js`), Meal Feedback, and Beyond the Plate within the `64 KB` payload limit.
+  - **Multi-Turn Memory & Local Chat History (`src/utils/aiAssistantStorage.js`)**: Sends bounded recent turns (`<= 8` messages) framed as untrusted data and persists up to `10` conversations (`30` messages each) per admin in `plateSyncAiAssistantHistory` (browser-local only; reset on logout/admin switch).
+  - **Read-Only Advisory Operation**: Never modifies bookings, inventory, menus, safety assessments, partner verifications, or deliveries.
+- **AI Executive Summary for Reports (`AIReportSummary.jsx`, `pdfExport.js`)**:
+  - Optional **AI Executive Summary** in Reports Center (`analysisType: 'report-summary'`) with 30-minute caching, stale-data detection when filters/records change, and dismissible (`X`) header.
+  - Optional **Include AI Summary in PDF** toggle inserts a wrapped, multi-page-aware **AI Executive Summary (Advisory Analysis)** block near the top of generated PDFs while keeping CSV exports purely tabular.
+
 ### Environment Variables (`.env.example` / `.env.local`)
 ```env
 GEMINI_API_KEY=        # Required server-side secret (never use VITE_GEMINI_API_KEY)

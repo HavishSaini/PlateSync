@@ -25,6 +25,7 @@ import { useToast } from '../../context/ToastContext'
 import ReportFilters from './ReportFilters'
 import ReportPreview from './ReportPreview'
 import ReportHistory from './ReportHistory'
+import AIReportSummary from '../ai/AIReportSummary'
 import './ReportsDashboard.css'
 
 export default function ReportsDashboard({ user }) {
@@ -66,6 +67,8 @@ export default function ReportsDashboard({ user }) {
     includeDetails: true,
     includeCharts: true,
   })
+  const [includeAiSummary, setIncludeAiSummary] = useState(false)
+  const [aiSummary, setAiSummary] = useState(null)
 
   const dateValidation = useMemo(
     () => validateCustomDateRange(config.rangeKey, config.customStart, config.customEnd),
@@ -113,9 +116,15 @@ export default function ReportsDashboard({ user }) {
     try {
       let filename = ''
       if (targetFormat === 'PDF') {
+        const validAiSummary =
+          includeAiSummary && aiSummary?.data && !aiSummary?.isOutdated ? aiSummary : null
         const res = await exportReportToPdf({
           report: targetReport,
-          options: targetPdfOpts,
+          options: {
+            ...targetPdfOpts,
+            includeAiSummary: Boolean(validAiSummary),
+            aiSummary: validAiSummary,
+          },
           chartElement: targetPdfOpts.includeCharts ? chartRef.current : null,
         })
         filename = res.filename
@@ -300,6 +309,15 @@ export default function ReportsDashboard({ user }) {
             onFormatChange={setExportFormat}
             pdfOptions={pdfOptions}
             onPdfOptionsChange={setPdfOptions}
+          />
+
+          <AIReportSummary
+            report={report}
+            config={config}
+            includeAiSummary={includeAiSummary}
+            onToggleIncludeAiSummary={setIncludeAiSummary}
+            aiSummary={aiSummary}
+            onSummaryChange={setAiSummary}
           />
 
           <ReportPreview

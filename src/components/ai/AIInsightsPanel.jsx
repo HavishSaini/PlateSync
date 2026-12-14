@@ -31,6 +31,7 @@ export default function AIInsightsPanel({
   dataVersion = 0,
   showConnectionTest = false,
   dismissible = true,
+  onResultChange = null,
 }) {
   const [status, setStatus] = useState('idle') // 'idle' | 'loading' | 'success' | 'error'
   const [result, setResult] = useState(null)
@@ -51,6 +52,12 @@ export default function AIInsightsPanel({
   const isOutdated = Boolean(
     result && generatedSignature && generatedSignature !== currentSignature
   )
+
+  useEffect(() => {
+    if (onResultChange) {
+      onResultChange(result ? { ...result, isOutdated } : null)
+    }
+  }, [result, isOutdated, onResultChange])
 
   useEffect(() => {
     return () => {

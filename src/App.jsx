@@ -19,6 +19,7 @@ import { NotificationProvider } from './context/NotificationContext'
 import { ToastProvider } from './context/ToastContext'
 
 import ProtectedRoute from './components/common/ProtectedRoute'
+import AIAssistantLauncher from './components/ai/assistant/AIAssistantLauncher'
 
 export default function App() {
   const navigate = useNavigate()
@@ -92,6 +93,8 @@ export default function App() {
           <Footer onNavigate={(dest) => navigate(`/${dest === 'home' ? '' : dest}`)} />
           {/* Global toast container — renders on top of everything */}
           <ToastContainer />
+          {/* Admin-only floating PlateSync AI Assistant */}
+          <AIAssistantLauncher key={user?.email || 'guest'} user={user} />
         </div>
       </NotificationProvider>
     </ToastProvider>

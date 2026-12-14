@@ -230,6 +230,93 @@ function renderLimitationsBlock(doc, limitations, startY, pageWidth, margin) {
   return y + 4
 }
 
+function renderAiSummaryBlock(doc, aiSummary, report, startY, pageWidth, margin) {
+  if (!aiSummary?.data) return startY
+  const data = aiSummary.data
+  const pageHeight = doc.internal.pageSize.getHeight()
+  const maxWidth = pageWidth - margin * 2
+  let y = startY
+
+  const ensureSpace = (needed = 14) => {
+    if (y + needed > pageHeight - 18) {
+      doc.addPage()
+      y = 18
+    }
+  }
+
+  ensureSpace(24)
+
+  // Section header
+  doc.setFillColor(...SURFACE_LIGHT)
+  doc.roundedRect(margin, y, maxWidth, 12, 1.5, 1.5, 'F')
+  doc.setTextColor(...BRAND_GREEN)
+  doc.setFont('helvetica', 'bold')
+  doc.setFontSize(11)
+  doc.text('AI Executive Summary (Advisory Analysis)', margin + 3, y + 5.5)
+
+  doc.setTextColor(...TEXT_MUTED)
+  doc.setFont('helvetica', 'normal')
+  doc.setFontSize(8)
+  const metaParts = [
+    `Model: ${aiSummary.model || 'gemini-3.5-flash-lite'}`,
+    aiSummary.generatedAt ? `Generated: ${new Date(aiSummary.generatedAt).toLocaleString()}` : null,
+    report?.includeDemoData || report?.hasDemoRecords ? 'Includes Demonstration Data' : 'Actual Records Only',
+  ].filter(Boolean)
+  doc.text(sanitizePdfText(metaParts.join(' | ')), margin + 3, y + 10)
+  y += 16
+
+  // Executive summary text
+  if (data.summary) {
+    doc.setTextColor(...BRAND_DARK)
+    doc.setFont('helvetica', 'normal')
+    doc.setFontSize(9.5)
+    const sumLines = doc.splitTextToSize(sanitizePdfText(data.summary), maxWidth)
+    sumLines.forEach(line => {
+      ensureSpace(6)
+      doc.text(line, margin, y)
+      y += 4.3
+    })
+    y += 3
+  }
+
+  const writeBulletSection = (heading, items, formatter) => {
+    if (!Array.isArray(items) || items.length === 0) return
+    ensureSpace(12)
+    doc.setTextColor(...BRAND_DARK)
+    doc.setFont('helvetica', 'bold')
+    doc.setFontSize(9.5)
+    doc.text(sanitizePdfText(heading), margin, y)
+    y += 4.5
+
+    doc.setTextColor(...TEXT_MUTED)
+    doc.setFont('helvetica', 'normal')
+    doc.setFontSize(8.5)
+
+    items.slice(0, 6).forEach(item => {
+      const text = sanitizePdfText(`- ${formatter(item)}`)
+      const lines = doc.splitTextToSize(text, maxWidth - 2)
+      lines.forEach(line => {
+        ensureSpace(5)
+        doc.text(line, margin + 2, y)
+        y += 3.9
+      })
+      y += 1
+    })
+    y += 2
+  }
+
+  writeBulletSection('Key Findings', data.keyFindings, f =>
+    `${f.title || 'Finding'}: ${f.description || ''} (${f.metricEvidence || 'N/A'})`
+  )
+  writeBulletSection('Operational Risks & Warnings', data.warnings, w => String(w))
+  writeBulletSection('Advisory Recommendations', data.recommendations, r =>
+    `[${String(r.priority || 'medium').toUpperCase()}] ${r.title || 'Action'}: ${r.suggestedAction || ''}`
+  )
+  writeBulletSection('AI Data Limitations', data.dataLimitations, l => String(l))
+
+  return y + 4
+}
+
 function addFootersToAllPages(doc, reportTitle, margin) {
   const pageCount = doc.getNumberOfPages()
   const pageWidth = doc.internal.pageSize.getWidth()
@@ -283,6 +370,10 @@ export async function buildPdfDocument({
 
   if (options.includeSummary !== false) {
     y = drawSummaryGrid(doc, report.summaryCards, y, pageWidth, margin)
+  }
+
+  if (options.includeAiSummary && options.aiSummary?.data) {
+    y = renderAiSummaryBlock(doc, options.aiSummary, report, y, pageWidth, margin)
   }
 
   // Optional chart snapshot via html2canvas

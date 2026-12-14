@@ -16,11 +16,20 @@ const CLIENT_TIMEOUT_MS = 30000
 
 const inFlightRequests = new Map()
 
-function isValidStructuredPayload(data) {
+function isValidStructuredPayload(data, analysisType) {
+  if (!data || typeof data !== 'object') return false
+  if (analysisType === 'assistant') {
+    return Boolean(
+      typeof data.answer === 'string' &&
+        Array.isArray(data.keyFindings) &&
+        Array.isArray(data.recommendations) &&
+        Array.isArray(data.evidence) &&
+        Array.isArray(data.dataLimitations) &&
+        Array.isArray(data.suggestedFollowUps)
+    )
+  }
   return Boolean(
-    data &&
-      typeof data === 'object' &&
-      typeof data.summary === 'string' &&
+    typeof data.summary === 'string' &&
       Array.isArray(data.keyFindings) &&
       Array.isArray(data.recommendations) &&
       Array.isArray(data.warnings) &&
@@ -39,16 +48,23 @@ export async function analyzeWithAI(
     dateRange = null,
     includeDemoData = false,
     question = '',
+    history = [],
+    cacheScope = '',
     filters = {},
     modelHint = 'default',
     forceRefresh = false,
     signal = null,
   } = {}
 ) {
+  const boundedHistory =
+    analysisType === 'assistant' && Array.isArray(history)
+      ? history.slice(-8).map(m => ({ role: m.role, content: String(m.content || '').slice(0, 600) }))
+      : []
+
   const cacheKey = buildAICacheKey({
     analysisType,
     context,
-    filters: { ...filters, dateRange },
+    filters: { ...filters, dateRange, cacheScope, history: boundedHistory },
     model: modelHint,
     includeDemoData,
     promptVersion: AI_PROMPT_VERSION,
@@ -57,7 +73,7 @@ export async function analyzeWithAI(
 
   if (!forceRefresh) {
     const cached = getCachedAIInsight(cacheKey)
-    if (cached && isValidStructuredPayload(cached.data)) {
+    if (cached && isValidStructuredPayload(cached.data, analysisType)) {
       return {
         ok: true,
         fromCache: true,
@@ -96,6 +112,7 @@ export async function analyzeWithAI(
           dateRange,
           includeDemoData: Boolean(includeDemoData),
           question: String(question || '').trim() || undefined,
+          history: boundedHistory.length > 0 ? boundedHistory : undefined,
         }),
       })
 
@@ -118,7 +135,7 @@ export async function analyzeWithAI(
         }
       }
 
-      if (!isValidStructuredPayload(json.data)) {
+      if (!isValidStructuredPayload(json.data, analysisType)) {
         return {
           ok: false,
           code: 'INVALID_RESPONSE',
@@ -186,6 +203,14 @@ export function getFeedbackInsights(context, options = {}) {
 
 export function getDonationInsights(context, options = {}) {
   return analyzeWithAI('donations', context, options)
+}
+
+export function getReportSummaryInsights(context, options = {}) {
+  return analyzeWithAI('report-summary', context, options)
+}
+
+export function askAssistant(context, options = {}) {
+  return analyzeWithAI('assistant', context, options)
 }
 
 export function testAIConnection(options = {}) {

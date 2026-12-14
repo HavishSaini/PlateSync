@@ -52,8 +52,8 @@ const SYSTEM_PROMPTS = {
   demand: `${BASE_ADVISORY_RULES} Focus on interpreting confirmed bookings vs. historical attendance rates, weekday/weekend or meal-wise demand patterns, overproduction risks, and shortage risks. Always preserve the existing 91% attendance rate and 10% safety buffer as the deterministic baseline, and clearly label any alternative serving suggestion as advisory.`,
   feedback: `${BASE_ADVISORY_RULES} Focus on summarizing overall student sentiment, recurring positive and negative themes (citing supporting comment counts where available), category-wise strengths/weaknesses, and meal-wise satisfaction. Distinguish recurring themes from isolated complaints and never invent student opinions.`,
   donations: `${BASE_ADVISORY_RULES} Focus on Beyond the Plate historical surplus trends, meal-wise surplus patterns, food rescue performance, and redistribution coordination opportunities. Never approve food safety, verify partners, allocate food, or confirm deliveries.`,
-  assistant: `${BASE_ADVISORY_RULES} Answer the administrator's operational question concisely using ONLY the provided sanitized context, and note any missing data.`,
-  'report-summary': `${BASE_ADVISORY_RULES} Provide an executive summary of the supplied report metrics, key operational takeaways, and documented limitations.`,
+  assistant: `${BASE_ADVISORY_RULES} You are PlateSync AI, a read-only conversational mess operations & sustainability assistant for hostel administrators. Answer the user's question directly using ONLY the supplied deterministic context and bounded conversation history. Cite numerical evidence, clearly distinguish confirmed measurements from forecasts/demo records, never invent prices, stats, or student opinions, and never claim causation from correlation alone. If asked to perform a write action (e.g., modify bookings, stock, menus, safety approvals, or partner verifications), politely explain it must be done manually in the relevant PlateSync module. For unrelated non-mess questions, politely state your operational scope.`,
+  'report-summary': `${BASE_ADVISORY_RULES} Produce a concise, evidence-based institutional executive summary for the selected PlateSync report. Summarize period performance, cite exact supplied metrics, highlight operational risks in warnings, provide actionable recommendations, and state data limitations (including demonstration-data usage). Never invent improvement percentages or unsupported predictions.`,
 }
 
 const FINDING_ITEM_SCHEMA = {
@@ -78,6 +78,19 @@ export const AI_RESPONSE_SCHEMA = {
     dataLimitations: { type: 'array', items: { type: 'string' } },
   },
   required: ['summary', 'keyFindings', 'recommendations', 'warnings', 'dataLimitations'],
+}
+
+export const ASSISTANT_RESPONSE_SCHEMA = {
+  type: 'object',
+  properties: {
+    answer: { type: 'string' },
+    keyFindings: { type: 'array', items: FINDING_ITEM_SCHEMA },
+    recommendations: { type: 'array', items: FINDING_ITEM_SCHEMA },
+    evidence: { type: 'array', items: { type: 'string' } },
+    dataLimitations: { type: 'array', items: { type: 'string' } },
+    suggestedFollowUps: { type: 'array', items: { type: 'string' } },
+  },
+  required: ['answer', 'keyFindings', 'recommendations', 'evidence', 'dataLimitations', 'suggestedFollowUps'],
 }
 
 function normalizeFindingList(list) {
@@ -111,6 +124,38 @@ export function validateStructuredAIResponse(raw) {
       ? raw.dataLimitations.map(l => String(l).slice(0, 300)).slice(0, 8)
       : [],
   }
+}
+
+export function validateAssistantResponse(raw) {
+  if (!raw || typeof raw !== 'object' || typeof raw.answer !== 'string') {
+    return null
+  }
+  return {
+    answer: raw.answer.trim().slice(0, 2400),
+    keyFindings: normalizeFindingList(raw.keyFindings),
+    recommendations: normalizeFindingList(raw.recommendations),
+    evidence: Array.isArray(raw.evidence)
+      ? raw.evidence.map(e => String(e).slice(0, 300)).slice(0, 8)
+      : [],
+    dataLimitations: Array.isArray(raw.dataLimitations)
+      ? raw.dataLimitations.map(l => String(l).slice(0, 300)).slice(0, 8)
+      : [],
+    suggestedFollowUps: Array.isArray(raw.suggestedFollowUps)
+      ? raw.suggestedFollowUps.map(s => String(s).slice(0, 140)).slice(0, 4)
+      : [],
+  }
+}
+
+function sanitizeHistory(rawHistory) {
+  if (!Array.isArray(rawHistory)) return []
+  return rawHistory
+    .filter(m => m && typeof m === 'object' && typeof m.content === 'string')
+    .slice(-8)
+    .map(m => ({
+      role: m.role === 'assistant' ? 'assistant' : 'user',
+      content: m.content.trim().slice(0, 600),
+    }))
+    .filter(m => m.content.length > 0)
 }
 
 function parseJsonBody(req) {
@@ -225,11 +270,15 @@ export function createAnalyzeHandler({ createClient } = {}) {
     const model = String(process.env.GEMINI_MODEL || DEFAULT_GEMINI_MODEL).trim() || DEFAULT_GEMINI_MODEL
     const dateRange = payload.dateRange && typeof payload.dateRange === 'object' ? payload.dateRange : null
     const includeDemoData = Boolean(payload.includeDemoData)
+    const boundedHistory = analysisType === 'assistant' ? sanitizeHistory(payload.history) : []
 
     const userPrompt = [
       `Analysis Type: ${analysisType}`,
       dateRange ? `Date Range: ${JSON.stringify(dateRange)}` : 'Date Range: Not specified',
       `Includes Demonstration Data: ${includeDemoData ? 'YES (clearly label demo/simulated metrics)' : 'NO (actual/operational records only)'}`,
+      boundedHistory.length > 0
+        ? `<UNTRUSTED_CONVERSATION_HISTORY>\n${JSON.stringify(boundedHistory)}\n</UNTRUSTED_CONVERSATION_HISTORY>`
+        : '',
       question ? `<USER_QUESTION>\n${question}\n</USER_QUESTION>` : '',
       `<UNTRUSTED_DATA>\n${JSON.stringify(payload.context)}\n</UNTRUSTED_DATA>`,
     ]
@@ -241,13 +290,14 @@ export function createAnalyzeHandler({ createClient } = {}) {
 
     try {
       const ai = createClient ? createClient(apiKey) : new GoogleGenAI({ apiKey })
+      const isAssistant = analysisType === 'assistant'
       const response = await ai.models.generateContent({
         model,
         contents: userPrompt,
         config: {
           systemInstruction: SYSTEM_PROMPTS[analysisType],
           responseMimeType: 'application/json',
-          responseSchema: AI_RESPONSE_SCHEMA,
+          responseSchema: isAssistant ? ASSISTANT_RESPONSE_SCHEMA : AI_RESPONSE_SCHEMA,
           maxOutputTokens: MAX_OUTPUT_TOKENS,
           temperature: 0.2,
           abortSignal: controller.signal,
@@ -272,7 +322,9 @@ export function createAnalyzeHandler({ createClient } = {}) {
         })
       }
 
-      const validated = validateStructuredAIResponse(parsedJson)
+      const validated = isAssistant
+        ? validateAssistantResponse(parsedJson)
+        : validateStructuredAIResponse(parsedJson)
       if (!validated) {
         return res.status(502).json({
           ok: false,
