@@ -43,6 +43,7 @@ import StockTransactionModal from './StockTransactionModal'
 import MealConsumption from './MealConsumption'
 import InventoryAlerts from './InventoryAlerts'
 import InventoryHistory from './InventoryHistory'
+import AIInventoryInsights from '../ai/AIInventoryInsights'
 import './InventoryDashboard.css'
 
 const SUB_TABS = [
@@ -336,6 +337,8 @@ export default function InventoryDashboard({ user }) {
               <span className="inv-kpi-sub">Calculated from live stock × unit cost</span>
             </div>
           </div>
+
+          <AIInventoryInsights refreshTick={refreshTick} />
 
           {ingredients.length === 0 ? (
             <div className="inv-card">

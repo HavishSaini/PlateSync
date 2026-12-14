@@ -286,6 +286,13 @@ PlateSync integrates **Google Gemini** (`@google/genai`) through a shared, priva
 - **AI Community Impact Insights (`AIDonationInsights.jsx` in Beyond the Plate Admin Overview)**: Analyzes surplus rescue trends and coordination opportunities without approving safety assessments, verifying partners, or confirming deliveries.
 - **UI Components (`src/components/ai/`)**: Shared `AIInsightsPanel.jsx`, `AIInsightCard.jsx`, and `AI.css` supporting loading/cancel, retry, 30-minute cached badges, insufficient-data warnings, safe plain-text rendering, and light/dark themes.
 
+### Phase 3 AI Modules (AI Inventory Assistant & Dismissible Panels)
+- **AI Inventory Assistant (`AIInventoryInsights.jsx` in `InventoryDashboard.jsx`)**: Combines deterministic forecasting (`src/utils/inventoryForecasting.js`) with advisory Gemini analysis (`POST /api/ai/analyze` with `analysisType: 'inventory'`).
+  - **Deterministic Forecasting Formulas**: Computes `averageDailyConsumption` strictly from `Stock Consumed` transactions (never double-counting meal-wise deductions), `estimatedCoverageDays`, `targetStockQty` (`3 / 7 / 14 / 30` days), `suggestedPurchaseQty`, `estimatedPurchaseCost` (`N/A` when cost missing), expiry vs. spoilage risks, overstock estimates (`> 1.5×` target), and unusual consumption review flags (`>= 1.75×` recent 3-day average).
+  - **Smart Restocking & Visualizations**: Sortable purchase recommendation table (urgency, coverage, cost, category) plus Recharts stock-coverage and historical consumption trend charts.
+  - **Optional Demo Consumption History**: Non-mutating in-memory demonstration consumption toggle (`plateSyncInventoryDemoPrefs`) for academic showcasing without modifying real inventory or transactions.
+- **Dismissible AI Panels (`AIInsightsPanel.jsx`)**: All 5 AI panels (*PlateSync Intelligence*, *AI Preparation Recommendations*, *AI Feedback Summary*, *AI Community Impact Insights*, and *AI Inventory Assistant*) include a top-right **Close (`X`)** button that collapses insights without deleting cached/state results, altering filters, or triggering new Gemini calls, plus stale-data detection when underlying data or filters change.
+
 ### Environment Variables (`.env.example` / `.env.local`)
 ```env
 GEMINI_API_KEY=        # Required server-side secret (never use VITE_GEMINI_API_KEY)

@@ -40,7 +40,6 @@ import {
 import { parseLocalDate } from './analyticsStorage'
 import {
   getExpiringItems,
-  getIngredientAlertStatus,
   getInventoryItems,
   getInventorySummary,
   getInventoryTransactions,
@@ -48,6 +47,7 @@ import {
   getMealConsumptions,
   getOutOfStockItems,
 } from './inventoryStorage'
+import { computeInventoryForecast } from './inventoryForecasting'
 
 /**
  * Strip potential email addresses or phone numbers from free-text comments
@@ -193,14 +193,23 @@ export function prepareAnalyticsContext({
   }
 }
 
-export function prepareInventoryContext() {
+export function prepareInventoryContext({
+  periodDays = 7,
+  targetCoverageDays = 7,
+  includeDemoData = false,
+} = {}) {
   const items = getInventoryItems(false)
   const summary = getInventorySummary()
   const lowStock = getLowStockItems()
   const outOfStock = getOutOfStockItems()
   const { expiringSoon, expired } = getExpiringItems(7)
-  const transactions = getInventoryTransactions().slice(0, 25)
+  const transactions = getInventoryTransactions().slice(0, 30)
   const mealConsumptions = getMealConsumptions().slice(0, 15)
+  const forecast = computeInventoryForecast({
+    periodDays,
+    targetCoverageDays,
+    includeDemoData,
+  })
 
   const txByType = transactions.reduce((acc, tx) => {
     acc[tx.type] = (acc[tx.type] || 0) + 1
@@ -208,32 +217,74 @@ export function prepareInventoryContext() {
   }, {})
 
   return {
+    periodDays: forecast.periodDays,
+    targetCoverageDays: forecast.targetCoverageDays,
+    dateRange: forecast.dateRange,
+    includeDemoData: Boolean(includeDemoData),
     dataSources: {
-      actualOperationalRecords: items.length,
-      demonstrationRecords: 0,
-      note: 'Current inventory snapshot; units are never combined across incompatible measurement types.',
+      currentInventorySnapshotCount: items.length,
+      actualConsumptionTransactions: forecast.actualConsumptionTxCount,
+      demoConsumptionTransactions: forecast.demoConsumptionTxCount,
+      note: 'Current stock is a present-day snapshot; consumption forecasts are computed deterministically from Stock Consumed transactions without double-counting meal-wise deductions or combining incompatible units.',
     },
     summary: {
       totalIngredients: summary.totalIngredients,
-      totalInventoryValueINR: summary.totalInventoryValue,
+      totalInventoryValueINR: summary.totalValue ?? 0,
       lowStockCount: summary.lowStockCount,
       outOfStockCount: summary.outOfStockCount,
       expiringSoonCount: summary.expiringSoonCount,
       expiredCount: summary.expiredCount,
-      stockByUnit: summary.stockByUnit,
+      comparableGroups: summary.comparableGroups,
     },
-    ingredients: items.slice(0, 40).map(item => ({
-      name: item.name,
-      category: item.category,
-      quantity: item.quantity,
-      unit: item.unit,
-      minThreshold: item.minThreshold,
-      unitCostINR: item.unitCost,
-      expiryDate: item.expiryDate || null,
-      alertStatus: getIngredientAlertStatus(item),
-    })),
+    forecastSummary: forecast.summary,
+    restockingPriorities: forecast.forecasts
+      .filter(f => f.suggestedPurchaseQty > 0 || f.urgencyRank <= 2)
+      .sort((a, b) => a.urgencyRank - b.urgencyRank)
+      .slice(0, 20)
+      .map(f => ({
+        name: f.name,
+        category: f.category,
+        currentStock: f.currentStock,
+        unit: f.unit,
+        avgDailyConsumption: f.avgDailyConsumption,
+        estimatedCoverageDays: f.estimatedCoverageDays,
+        suggestedPurchaseQty: f.suggestedPurchaseQty,
+        estimatedPurchaseCostINR: f.estimatedPurchaseCost,
+        urgency: f.urgency,
+        dataSource: f.dataSource,
+      })),
+    expiryRisks: forecast.forecasts
+      .filter(f => Boolean(f.expiryRisk))
+      .slice(0, 15)
+      .map(f => ({
+        name: f.name,
+        currentStock: f.currentStock,
+        unit: f.unit,
+        expiryDate: f.expiryDate,
+        kind: f.expiryRisk.kind,
+        note: f.expiryRisk.note,
+      })),
+    overstockEstimates: forecast.forecasts
+      .filter(f => f.isOverstocked)
+      .slice(0, 12)
+      .map(f => ({
+        name: f.name,
+        currentStock: f.currentStock,
+        targetStockQty: f.targetStockQty,
+        unit: f.unit,
+      })),
+    unusualConsumptionFlags: forecast.forecasts
+      .filter(f => Boolean(f.unusualConsumption))
+      .slice(0, 10)
+      .map(f => ({
+        name: f.name,
+        recentDailyAvg: f.unusualConsumption.recentDailyAvg,
+        periodDailyAvg: f.unusualConsumption.periodDailyAvg,
+        ratio: f.unusualConsumption.ratio,
+        unit: f.unit,
+      })),
     alerts: {
-      lowStockNames: lowStock.map(i => `${i.name} (${i.quantity}/${i.minThreshold} ${i.unit})`),
+      lowStockNames: lowStock.map(i => `${i.name} (${i.availableQuantity}/${i.minThreshold} ${i.unit})`),
       outOfStockNames: outOfStock.map(i => i.name),
       expiringSoonNames: expiringSoon.map(i => `${i.name} (exp: ${i.expiryDate})`),
       expiredNames: expired.map(i => `${i.name} (exp: ${i.expiryDate})`),
@@ -241,12 +292,8 @@ export function prepareInventoryContext() {
     recentTransactionSummary: {
       recentCount: transactions.length,
       byType: txByType,
+      mealConsumptionBatchCount: mealConsumptions.length,
     },
-    recentMealConsumptions: mealConsumptions.map(mc => ({
-      mealType: mc.mealType,
-      mealDate: mc.mealDate,
-      itemCount: Array.isArray(mc.items) ? mc.items.length : 0,
-    })),
   }
 }
 
