@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import MealCard from '../shared/MealCard'
+import AIDemandInsights from '../ai/AIDemandInsights'
 import { useNotifications } from '../../context/NotificationContext'
 import { syncAdminReportNotifications } from '../../utils/reportsStorage'
 import {
@@ -1443,6 +1444,12 @@ function LiveDemand() {
           <strong>{lunchData.recommendedServings} lunch servings</strong>
         </div>
       </section>
+
+      <AIDemandInsights
+        selectedDate={selectedDate}
+        includeDemoData={demoMode}
+        totalBookings={totalBookings}
+      />
     </>
   )
 }

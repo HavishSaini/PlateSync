@@ -23,6 +23,7 @@ import DonationPartnersSection from './DonationPartnersSection'
 import DiscoverNearbySection from './DiscoverNearbySection'
 import SurplusAllocationSection from './SurplusAllocationSection'
 import DonationHistorySection from './DonationHistorySection'
+import AIDonationInsights from '../ai/AIDonationInsights'
 
 const ADMIN_SECTIONS = [
   { key: 'overview', label: 'Overview' },
@@ -303,6 +304,11 @@ export default function AdminDonationManagement({
                 View Full History
               </button>
             </div>
+
+            <AIDonationInsights
+              includeDemo={includeDemo}
+              hasSurplusOrDonations={batches.length > 0 || allDonations.length > 0}
+            />
           </div>
         )}
 

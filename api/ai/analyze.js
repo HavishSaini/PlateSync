@@ -47,11 +47,11 @@ const BASE_ADVISORY_RULES = [
 ].join(' ')
 
 const SYSTEM_PROMPTS = {
-  analytics: `${BASE_ADVISORY_RULES} Focus on explaining meal attendance, food waste trends, food quantity reconciliation, utilization %, and Beyond the Plate surplus rescue metrics.`,
+  analytics: `${BASE_ADVISORY_RULES} Focus on explaining meal attendance, weekday vs. weekend demand differences, repeated overproduction or excessive waste, food quantity reconciliation, utilization %, student satisfaction trends, and Beyond the Plate surplus rescue opportunities. Distinguish correlation from proven causation, cite supporting metrics, and explicitly state when data is insufficient for trend analysis.`,
   inventory: `${BASE_ADVISORY_RULES} Focus on stock health, low-stock and expiry risks, unit-consistent consumption patterns, and cost-effective procurement suggestions.`,
-  demand: `${BASE_ADVISORY_RULES} Focus on confirmed meal bookings vs. historical attendance rates, expected attendance, safety buffers, and prep sizing.`,
-  feedback: `${BASE_ADVISORY_RULES} Focus on summarizing student satisfaction ratings, category-wise strengths/weaknesses, and recurring themes from anonymized comments.`,
-  donations: `${BASE_ADVISORY_RULES} Focus on Beyond the Plate surplus batch utilization, partner matching readiness, expiry/discard risks, and confirmed delivery impact.`,
+  demand: `${BASE_ADVISORY_RULES} Focus on interpreting confirmed bookings vs. historical attendance rates, weekday/weekend or meal-wise demand patterns, overproduction risks, and shortage risks. Always preserve the existing 91% attendance rate and 10% safety buffer as the deterministic baseline, and clearly label any alternative serving suggestion as advisory.`,
+  feedback: `${BASE_ADVISORY_RULES} Focus on summarizing overall student sentiment, recurring positive and negative themes (citing supporting comment counts where available), category-wise strengths/weaknesses, and meal-wise satisfaction. Distinguish recurring themes from isolated complaints and never invent student opinions.`,
+  donations: `${BASE_ADVISORY_RULES} Focus on Beyond the Plate historical surplus trends, meal-wise surplus patterns, food rescue performance, and redistribution coordination opportunities. Never approve food safety, verify partners, allocate food, or confirm deliveries.`,
   assistant: `${BASE_ADVISORY_RULES} Answer the administrator's operational question concisely using ONLY the provided sanitized context, and note any missing data.`,
   'report-summary': `${BASE_ADVISORY_RULES} Provide an executive summary of the supplied report metrics, key operational takeaways, and documented limitations.`,
 }

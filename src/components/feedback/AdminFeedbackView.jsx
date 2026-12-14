@@ -45,6 +45,7 @@ import {
 } from '../../utils/feedbackStorage'
 import { useToast } from '../../context/ToastContext'
 import FeedbackStarRating from './FeedbackStarRating'
+import AIFeedbackInsights from '../ai/AIFeedbackInsights'
 import './Feedback.css'
 
 const RANGE_OPTIONS = [
@@ -416,6 +417,17 @@ export default function AdminFeedbackView() {
           </div>
         </div>
       </div>
+
+      <AIFeedbackInsights
+        startDate={bounds.startDate}
+        endDate={bounds.endDate}
+        rangeLabel={bounds.label}
+        mealFilter={mealFilter}
+        ratingFilter={ratingFilter}
+        sentimentFilter={sentimentFilter}
+        includeDemo={includeDemo}
+        feedbackCount={filteredFeedback.length}
+      />
 
       {/* 6 Feedback Charts */}
       {filteredFeedback.length === 0 ? (

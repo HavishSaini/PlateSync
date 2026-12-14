@@ -279,6 +279,13 @@ PlateSync integrates **Google Gemini** (`@google/genai`) through a shared, priva
 - **30-Minute Caching (`src/utils/aiCache.js`)**: Caches sanitized AI responses in `localStorage` (`plateSyncAiCache`) keyed by analysis type, data fingerprint, filters, model, demo preference, and prompt version.
 - **Connection Test (`AIConnectionTestPanel.jsx`)**: Embedded in Admin Analytics to verify live `/api/ai/analyze` connectivity with a minimal fixed test payload.
 
+### Phase 2 AI Modules (Advisory Intelligence)
+- **PlateSync Intelligence (`AIAnalyticsInsights.jsx` in `AnalyticsView.jsx`)**: Generates executive summaries, key findings, priority-tagged recommendations, warnings, and data limitations from the active date-range and demo-mode filters, including a compact **Test Connection** button.
+- **AI Preparation Recommendations (`AIDemandInsights.jsx` in Live Demand)**: Interprets confirmed vs. simulated bookings, the 91% historical attendance rate, and the 10% safety buffer without overriding deterministic serving formulas.
+- **AI Feedback Summary (`AIFeedbackInsights.jsx` in Admin Meal Feedback)**: Summarizes overall sentiment, recurring positive/negative themes, and category/meal observations from anonymized, PII-scrubbed feedback.
+- **AI Community Impact Insights (`AIDonationInsights.jsx` in Beyond the Plate Admin Overview)**: Analyzes surplus rescue trends and coordination opportunities without approving safety assessments, verifying partners, or confirming deliveries.
+- **UI Components (`src/components/ai/`)**: Shared `AIInsightsPanel.jsx`, `AIInsightCard.jsx`, and `AI.css` supporting loading/cancel, retry, 30-minute cached badges, insufficient-data warnings, safe plain-text rendering, and light/dark themes.
+
 ### Environment Variables (`.env.example` / `.env.local`)
 ```env
 GEMINI_API_KEY=        # Required server-side secret (never use VITE_GEMINI_API_KEY)

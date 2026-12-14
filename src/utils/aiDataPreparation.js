@@ -37,6 +37,7 @@ import {
   calculateRatingDistribution,
   getFeedbackByDateRange,
 } from './feedbackStorage'
+import { parseLocalDate } from './analyticsStorage'
 import {
   getExpiringItems,
   getIngredientAlertStatus,
@@ -113,6 +114,24 @@ export function prepareAnalyticsContext({
     includeDemo: includeDemoData,
   })
   const feedbackAvg = calculateAverageRatings(feedbackList)
+  const feedbackDist = calculateRatingDistribution(feedbackList)
+
+  // Weekday vs. weekend attendance & waste breakdown
+  const daySplit = { weekday: { sessions: 0, bookings: 0, attendance: 0 }, weekend: { sessions: 0, bookings: 0, attendance: 0 } }
+  sessions.forEach(s => {
+    const parsed = parseLocalDate(s.date)
+    if (!parsed) return
+    const isWeekend = parsed.getDay() === 0 || parsed.getDay() === 6
+    const bucket = isWeekend ? daySplit.weekend : daySplit.weekday
+    bucket.sessions += 1
+    bucket.bookings += Number(s.bookings) || 0
+    bucket.attendance += Number(s.actualAttendance) || 0
+  })
+
+  // Today's recommended preparation quantities for context
+  const todayDemand = getAllLiveDemandForDate(toLocalDateStr(new Date()), 0.91, {
+    includeDemo: includeDemoData,
+  })
 
   return {
     dateRange: { startDate: bounds.startDate, endDate: bounds.endDate, label: bounds.label },
@@ -120,7 +139,7 @@ export function prepareAnalyticsContext({
     dataSources: {
       actualOperationalRecords: kpis.adminRecordCount,
       demonstrationRecords: kpis.demoRecordCount,
-      estimatedMetrics: ['sustainability CO2e/water', '0.4 kg meal equivalents'],
+      estimatedMetrics: ['sustainability CO2e/water', '0.4 kg meal equivalents', 'recommendedServings'],
     },
     kpis: {
       totalBookings: kpis.totalBookings,
@@ -139,6 +158,16 @@ export function prepareAnalyticsContext({
       attendance: m.attendance,
       attendanceRate: m.attendanceRate,
     })),
+    weekdayVsWeekend: {
+      weekdayAvgAttendance: daySplit.weekday.sessions > 0 ? Math.round(daySplit.weekday.attendance / daySplit.weekday.sessions) : null,
+      weekendAvgAttendance: daySplit.weekend.sessions > 0 ? Math.round(daySplit.weekend.attendance / daySplit.weekend.sessions) : null,
+      weekdaySessions: daySplit.weekday.sessions,
+      weekendSessions: daySplit.weekend.sessions,
+    },
+    recommendedPrepToday: todayDemand.map(d => ({
+      mealName: d.mealName,
+      recommendedServings: d.recommendedServings,
+    })),
     wasteByMeal: wasteAnalytics.byMeal,
     recentTrends: trends.daily.slice(-10),
     feedbackAverages: {
@@ -148,6 +177,8 @@ export function prepareAnalyticsContext({
       qualityAvg: feedbackAvg.qualityAvg,
       hygieneAvg: feedbackAvg.hygieneAvg,
       portionAvg: feedbackAvg.portionAvg,
+      positivePercent: feedbackDist.positivePercent,
+      negativePercent: feedbackDist.negativePercent,
     },
     beyondThePlate: {
       registeredSurplusKg: beyondMetrics.registeredSurplusKg,
@@ -223,7 +254,9 @@ export function prepareDemandContext({
   mealDate = toLocalDateStr(new Date()),
   includeDemoData = getLiveDemandDemoMode(),
 } = {}) {
-  const demandList = getAllLiveDemandForDate(mealDate, includeDemoData)
+  const demandList = getAllLiveDemandForDate(mealDate, 0.91, {
+    includeDemo: includeDemoData,
+  })
   return {
     mealDate,
     includeDemoData: Boolean(includeDemoData),
@@ -249,9 +282,20 @@ export function prepareDemandContext({
 export function prepareFeedbackContext({
   startDate = null,
   endDate = null,
+  mealFilter = 'All',
+  ratingFilter = 'All',
+  sentimentFilter = 'All',
   includeDemo = false,
 } = {}) {
-  const list = getFeedbackByDateRange({ startDate, endDate, includeDemo })
+  const rawList = getFeedbackByDateRange({ startDate, endDate, includeDemo })
+  const list = rawList.filter(fb => {
+    if (mealFilter !== 'All' && fb.mealId !== String(mealFilter).toLowerCase()) return false
+    if (ratingFilter !== 'All' && fb.overallRating !== Number(ratingFilter)) return false
+    if (sentimentFilter === 'Positive' && fb.overallRating < 4) return false
+    if (sentimentFilter === 'Neutral' && fb.overallRating !== 3) return false
+    if (sentimentFilter === 'Negative' && fb.overallRating > 2) return false
+    return true
+  })
   const avg = calculateAverageRatings(list)
   const dist = calculateRatingDistribution(list)
   const mealWise = calculateMealWiseFeedback(list)

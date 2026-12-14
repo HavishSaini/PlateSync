@@ -50,7 +50,7 @@ import {
   calculateBeyondAnalyticsIntegration,
 } from '../../utils/analyticsStorage'
 import { getAllBookings } from '../../utils/bookingStorage'
-import AIConnectionTestPanel from './AIConnectionTestPanel'
+import AIAnalyticsInsights from '../ai/AIAnalyticsInsights'
 import {
   getFeedbackByDateRange,
   calculateAverageRatings,
@@ -378,6 +378,18 @@ export default function AnalyticsView({ user }) {
           </button>
         </div>
       </div>
+
+      {/* ── PlateSync Intelligence (Phase 2 AI) ── */}
+      <AIAnalyticsInsights
+        rangeKey={rangeKey}
+        customStart={customStart}
+        customEnd={customEnd}
+        rangeLabel={rangeBounds.label}
+        startDate={rangeBounds.startDate}
+        endDate={rangeBounds.endDate}
+        includeDemoData={includeDemoData}
+        hasData={filteredSessions.length > 0 || filteredWaste.length > 0 || beyondMetrics.hasSurplusData}
+      />
 
       {/* ── A. Analytics Overview KPI Cards ── */}
       <div className="analytics-kpi-grid">
@@ -1164,9 +1176,6 @@ export default function AnalyticsView({ user }) {
           </>
         )}
       </section>
-
-      {/* ── G. AI Foundation Connection Check (Phase 1) ── */}
-      <AIConnectionTestPanel />
     </div>
   )
 }
