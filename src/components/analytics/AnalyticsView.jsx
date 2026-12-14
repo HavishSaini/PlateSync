@@ -50,6 +50,7 @@ import {
   calculateBeyondAnalyticsIntegration,
 } from '../../utils/analyticsStorage'
 import { getAllBookings } from '../../utils/bookingStorage'
+import AIConnectionTestPanel from './AIConnectionTestPanel'
 import {
   getFeedbackByDateRange,
   calculateAverageRatings,
@@ -1163,6 +1164,9 @@ export default function AnalyticsView({ user }) {
           </>
         )}
       </section>
+
+      {/* ── G. AI Foundation Connection Check (Phase 1) ── */}
+      <AIConnectionTestPanel />
     </div>
   )
 }

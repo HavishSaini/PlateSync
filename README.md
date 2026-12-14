@@ -268,6 +268,46 @@ PlateSync/
 
 ---
 
+## 🤖 AI Architecture & Deployment (Phase 1)
+
+PlateSync integrates **Google Gemini** (`@google/genai`) through a shared, privacy-conscious architecture designed for **Vercel** deployment while keeping all deterministic JavaScript calculations as the single source of truth.
+
+### Architecture Overview
+- **Serverless Endpoint (`api/ai/analyze.js`)**: Vercel Serverless Function (`POST /api/ai/analyze`) that holds `GEMINI_API_KEY` exclusively on the server, selects server-controlled prompt templates per `analysisType` (`analytics`, `inventory`, `demand`, `feedback`, `donations`, `assistant`, `report-summary`), enforces structured JSON output (`responseMimeType: 'application/json'`), validates payloads (`<= 64 KB`, question `<= 500` chars, `maxOutputTokens: 1200`, `25s` timeout), and wraps untrusted user text in delimiters.
+- **Data Minimization (`src/utils/aiDataPreparation.js`)**: Aggregates compact operational summaries from existing storage modules (`analyticsStorage.js`, `inventoryStorage.js`, `attendanceStorage.js`, `bookingStorage.js`, `feedbackStorage.js`, `donationStorage.js`) while excluding passwords, student emails/names/roll numbers, private donation partner contacts, beneficiary details, and verification documents.
+- **Shared Frontend Client (`src/utils/aiService.js`)**: Handles `fetch('/api/ai/analyze')`, `AbortController` timeouts/cancellation, in-flight request deduplication, schema validation, and explicit admin-triggered requests (never auto-calling Gemini on render).
+- **30-Minute Caching (`src/utils/aiCache.js`)**: Caches sanitized AI responses in `localStorage` (`plateSyncAiCache`) keyed by analysis type, data fingerprint, filters, model, demo preference, and prompt version.
+- **Connection Test (`AIConnectionTestPanel.jsx`)**: Embedded in Admin Analytics to verify live `/api/ai/analyze` connectivity with a minimal fixed test payload.
+
+### Environment Variables (`.env.example` / `.env.local`)
+```env
+GEMINI_API_KEY=        # Required server-side secret (never use VITE_GEMINI_API_KEY)
+GEMINI_MODEL=gemini-3.5-flash-lite
+AI_ENABLED=true        # Set to false to disable AI endpoints safely
+```
+
+### Local Development & Vercel Deployment
+- **Frontend only (no Gemini key required)**:
+  ```bash
+  npm run dev
+  ```
+- **Full stack with Serverless `/api/ai/analyze` locally**:
+  Create `.env.local` from `.env.example`, add your `GEMINI_API_KEY`, and run:
+  ```bash
+  npx vercel dev
+  ```
+- **Vercel Production Settings (`vercel.json`)**:
+  - **Framework**: Vite (`npm run build` -> `dist`)
+  - **Node.js Runtime**: Compatible with Vite 8 (`>=20.19.0` / `22.x` / `24.x`)
+  - **Rewrites**: Routes `/api/:path*` to serverless functions before the `/((?!api/).*)` -> `/index.html` SPA fallback so React Router routes work on direct refresh.
+
+### Security, Demo Data & Limitations
+- **API Key Security**: `@google/genai` is imported only in `api/ai/analyze.js` and never bundled into client JavaScript.
+- **Demonstration Data Handling**: Context builders pass `includeDemoData` and `dataSources` metadata so Gemini distinguishes simulated/demo figures from verified operational records.
+- **Rate Limiting & Academic Limitations**: Without external distributed state (e.g., Redis), in-memory rate limiting in `api/ai/analyze.js` is best-effort per warm serverless instance; configure conservative provider quotas/spending caps in Google AI Studio. Because operational data remains browser-local (`localStorage`), AI insights reflect only the current browser's stored state.
+
+---
+
 ## 📄 License & Attribution
 
 This project is developed as a campus sustainability and mess optimization platform.  
