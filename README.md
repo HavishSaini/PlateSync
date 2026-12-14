@@ -303,32 +303,50 @@ PlateSync integrates **Google Gemini** (`@google/genai`) through a shared, priva
   - Optional **AI Executive Summary** in Reports Center (`analysisType: 'report-summary'`) with 30-minute caching, stale-data detection when filters/records change, and dismissible (`X`) header.
   - Optional **Include AI Summary in PDF** toggle inserts a wrapped, multi-page-aware **AI Executive Summary (Advisory Analysis)** block near the top of generated PDFs while keeping CSV exports purely tabular.
 
-### Environment Variables (`.env.example` / `.env.local`)
-```env
-GEMINI_API_KEY=        # Required server-side secret (never use VITE_GEMINI_API_KEY)
-GEMINI_MODEL=gemini-3.5-flash-lite
-AI_ENABLED=true        # Set to false to disable AI endpoints safely
+### System & AI Request Architecture
+```mermaid
+flowchart LR
+  UI["React 19 + Vite SPA (7 AI Modules)"] -->|1. Build PII-free context| Prep["aiDataPreparation / inventoryForecasting"]
+  Prep -->|2. Check 30m TTL cache| Cache["aiCache (localStorage)"]
+  Cache -->|Miss / Refresh| Svc["aiService (POST /api/ai/analyze)"]
+  Svc -->|Validate Payload & Rate Limit| Fn["Vercel Serverless /api/ai/analyze"]
+  Fn -->|Server-only GEMINI_API_KEY| Gemini["Google Gemini 3.5 Flash-Lite"]
 ```
 
-### Local Development & Vercel Deployment
+### Environment Variables (`.env.example` / `.env.local` / Vercel)
+| Variable | Purpose | Dev (`.env.local`) | Preview | Production |
+| :--- | :--- | :--- | :--- | :--- |
+| `GEMINI_API_KEY` | Google Gemini API key (server-side only; never `VITE_*`) | Required for AI | Required | Required |
+| `GEMINI_MODEL` | Model ID (`gemini-3.5-flash-lite`) | Optional (defaulted) | Optional | Optional |
+| `AI_ENABLED` | Emergency kill switch (`true` / `false`) | `true` | `true` | `true` |
+
+> **Emergency AI Disable**: Set `AI_ENABLED=false` in Vercel Project Settings -> Environment Variables and redeploy. All 7 AI endpoints fail closed (`503`) while core PlateSync booking, attendance, analytics, inventory, reports, and Beyond the Plate continue working normally.
+
+### Local Development & Manual Vercel Deployment
 - **Frontend only (no Gemini key required)**:
   ```bash
   npm run dev
   ```
-- **Full stack with Serverless `/api/ai/analyze` locally**:
-  Create `.env.local` from `.env.example`, add your `GEMINI_API_KEY`, and run:
+- **Full stack locally (Vite + `/api/ai/analyze` serverless function)**:
+  Copy `.env.example` to `.env.local`, add your `GEMINI_API_KEY`, then run:
   ```bash
   npx vercel dev
   ```
-- **Vercel Production Settings (`vercel.json`)**:
-  - **Framework**: Vite (`npm run build` -> `dist`)
-  - **Node.js Runtime**: Compatible with Vite 8 (`>=20.19.0` / `22.x` / `24.x`)
-  - **Rewrites**: Routes `/api/:path*` to serverless functions before the `/((?!api/).*)` -> `/index.html` SPA fallback so React Router routes work on direct refresh.
+- **Quality & Build Verification**:
+  ```bash
+  npm run lint
+  npm run build
+  ```
+- **Manual Vercel Deployment** (Preview first, then Production):
+  - **Preview Deployment** (`npx vercel`): Creates an isolated preview URL to verify routing, assets, auth, and Gemini before public release.
+  - **Production Deployment** (`npx vercel --prod`): Promotes to the live production domain.
+- **Vercel Routing (`vercel.json`)**: Uses **narrowly scoped rewrites** exclusively for PlateSync's 10 React Router paths (`/login`, `/signup`, `/signup-page`, `/dashboard`, `/menu`, `/nutrition`, `/how-to-use`, `/beyond-the-plate`, `/contact`, `/notifications`) -> `/index.html`. Unlike a broad catch-all rewrite, this never intercepts `/api/*` endpoints, Vite dev modules (`/@vite/*`, `/src/*`), HMR WebSockets, or static assets.
+- **Viva Showcase Guide**: See [`docs/SHOWCASE_GUIDE.md`](docs/SHOWCASE_GUIDE.md) for the live demonstration script and technical viva Q&A.
 
-### Security, Demo Data & Limitations
-- **API Key Security**: `@google/genai` is imported only in `api/ai/analyze.js` and never bundled into client JavaScript.
-- **Demonstration Data Handling**: Context builders pass `includeDemoData` and `dataSources` metadata so Gemini distinguishes simulated/demo figures from verified operational records.
-- **Rate Limiting & Academic Limitations**: Without external distributed state (e.g., Redis), in-memory rate limiting in `api/ai/analyze.js` is best-effort per warm serverless instance; configure conservative provider quotas/spending caps in Google AI Studio. Because operational data remains browser-local (`localStorage`), AI insights reflect only the current browser's stored state.
+### Security, Demo Data & Known Limitations
+- **Academic Prototype Scope**: PlateSync is an AI-powered academic project and functional prototype — not a production-hardened institutional ERP.
+- **Browser-Local Data & Frontend Auth**: Operational records and assistant chat history live in browser `localStorage` (device- and browser-specific, no cross-device sync, user-clearable), and Student/Admin authentication is frontend-based.
+- **API Endpoint Protection & Limitations**: `GEMINI_API_KEY` remains strictly server-side (`api/ai/analyze.js`). Requests are protected by payload size limits (`64 KB`), strict `analysisType` allowlisting, server-controlled prompts/models, output token caps, and supplementary per-instance rate limiting (`5` requests/min per warm instance). Because `/api/ai/analyze` does not enforce server-side user authentication and in-memory rate limiting is not globally distributed across serverless instances, public API abuse remains a known architectural limitation; configure conservative quotas/spending caps in Google AI Studio and use `AI_ENABLED=false` if needed. Future production iterations would add server-backed RBAC and distributed rate limiting (e.g., Redis/Upstash).
 
 ---
 

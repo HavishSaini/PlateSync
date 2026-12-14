@@ -17,10 +17,16 @@ const MAX_QUESTION_LENGTH = 500
 const MAX_OUTPUT_TOKENS = 1200
 const REQUEST_TIMEOUT_MS = 25000
 
-// Best-effort per-instance rate limiter (NOT globally reliable across serverless instances).
+// Supplementary per-instance rate limiter (5 requests/min; NOT globally reliable across instances).
 const INSTANCE_RATE_WINDOW_MS = 60 * 1000
-const INSTANCE_RATE_MAX = 20
+const INSTANCE_RATE_MAX = 5
 const rateBuckets = new Map()
+
+function getClientIp(req) {
+  const forwarded = String(req?.headers?.['x-forwarded-for'] || '').split(',')[0].trim()
+  const realIp = String(req?.headers?.['x-real-ip'] || '').trim()
+  return forwarded || realIp || String(req?.socket?.remoteAddress || 'unknown').trim()
+}
 
 function checkInstanceRateLimit(ip) {
   const now = Date.now()
@@ -224,9 +230,7 @@ export function createAnalyzeHandler({ createClient } = {}) {
       })
     }
 
-    const clientIp = String(
-      req.headers?.['x-forwarded-for']?.split(',')[0] || req.socket?.remoteAddress || 'unknown'
-    ).trim()
+    const clientIp = getClientIp(req)
     const rate = checkInstanceRateLimit(clientIp)
     if (!rate.allowed) {
       return res.status(429).json({

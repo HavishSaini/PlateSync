@@ -2,5 +2,17 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "vite",
   "buildCommand": "npm run build",
-  "outputDirectory": "dist"
+  "outputDirectory": "dist",
+  "rewrites": [
+    { "source": "/login", "destination": "/index.html" },
+    { "source": "/signup", "destination": "/index.html" },
+    { "source": "/signup-page", "destination": "/index.html" },
+    { "source": "/dashboard", "destination": "/index.html" },
+    { "source": "/menu", "destination": "/index.html" },
+    { "source": "/nutrition", "destination": "/index.html" },
+    { "source": "/how-to-use", "destination": "/index.html" },
+    { "source": "/beyond-the-plate", "destination": "/index.html" },
+    { "source": "/contact", "destination": "/index.html" },
+    { "source": "/notifications", "destination": "/index.html" }
+  ]
 }
