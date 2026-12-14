@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
 import MealCard from '../shared/MealCard'
 import { useNotifications } from '../../context/NotificationContext'
 import { syncAdminReportNotifications } from '../../utils/reportsStorage'
@@ -296,7 +297,7 @@ function StudentView({ activeTab, bookings, bookingHistory = [], message, onBook
   const savedFood = useMemo(() => (bookings.length * 0.35).toFixed(2), [bookings])
   if (activeTab === 'My attendance') return <Attendance bookings={bookings} meals={meals} user={user} />
   if (activeTab === 'Meal feedback') return <StudentFeedbackView user={user} />
-  if (activeTab === 'My impact') return <section className="impact-view"><p className="section-label">YOUR RESPONSIBILITY SCORE</p><h2>Every booking makes a difference.</h2><div className="impact-score"><strong>{Math.min(100, 80 + bookings.length * 5)}<small>/100</small></strong><p>Your score grows when you book thoughtfully and attend your confirmed meals.</p></div><div className="summary-grid"><Summary title="MEALS BOOKED" value={`${bookings.length} / 4`} detail="for today"/><Summary title="ESTIMATED FOOD SAVED" value={`${savedFood} kg`} detail="from your bookings"/><Summary title="DAILY HOSTEL TARGET" value="194 kg" detail="average waste to reduce"/></div></section>
+  if (activeTab === 'My impact') return <section className="impact-view"><p className="section-label">YOUR RESPONSIBILITY SCORE</p><h2>Every booking makes a difference.</h2><div className="impact-score"><strong>{Math.min(100, 80 + bookings.length * 5)}<small>/100</small></strong><p>Your score grows when you book thoughtfully and attend your confirmed meals.</p></div><div className="summary-grid"><Summary title="MEALS BOOKED" value={`${bookings.length} / 4`} detail="for today"/><Summary title="ESTIMATED FOOD SAVED" value={`${savedFood} kg`} detail="from your bookings"/><Summary title="DAILY HOSTEL TARGET" value="194 kg" detail="average waste to reduce"/></div><div className="impact-score" style={{ marginTop: 18 }}><div><p className="section-label" style={{ marginBottom: 4 }}>BEYOND THE PLATE · COMMUNITY MISSION</p><p style={{ margin: 0 }}>Plan Better. Waste Less. Share More. Thoughtful 45-minute pre-booking prevents overcooking, while any safe, unserved surplus food is redistributed by mess staff to verified community partners.</p></div><Link to="/beyond-the-plate" className="secondary-button" style={{ whiteSpace: 'nowrap' }}>Explore Beyond the Plate</Link></div></section>
   if (activeTab === 'Report issue') return <IssueReportView user={user} />
   return (
     <>

@@ -14,6 +14,7 @@ import NotificationCenter from './components/notifications/NotificationCenter'
 import ToastContainer from './components/notifications/ToastContainer'
 import HowToUse from './components/common/HowToUse'
 import ContactUs from './components/common/ContactUs'
+import BeyondThePlatePage from './components/beyondThePlate/BeyondThePlatePage'
 import { NotificationProvider } from './context/NotificationContext'
 import { ToastProvider } from './context/ToastContext'
 
@@ -47,6 +48,7 @@ export default function App() {
               <Route path="/menu" element={<Menu onNavigate={(dest) => navigate(`/${dest === 'home' ? '' : dest}`)} />} />
               <Route path="/nutrition" element={<NutritionView onNavigate={(dest) => navigate(`/${dest === 'home' ? '' : dest}`)} />} />
               <Route path="/how-to-use" element={<HowToUse user={user} onNavigate={(dest) => navigate(`/${dest === 'home' ? '' : dest}`)} />} />
+              <Route path="/beyond-the-plate" element={<BeyondThePlatePage />} />
               <Route path="/contact" element={<ContactUs user={user} onNavigate={(dest) => navigate(`/${dest === 'home' ? '' : dest}`)} />} />
 
               {/* Protected Notification Center: Requires logged in user */}

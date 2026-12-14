@@ -11,7 +11,8 @@ import {
   faBookOpen,
   faEnvelope,
   faSun,
-  faMoon
+  faMoon,
+  faHandHoldingHeart
 } from '@fortawesome/free-solid-svg-icons'
 import { useNotifications } from '../../context/NotificationContext'
 import { logout as logoutAction } from '../../store/slices/authSlice'
@@ -144,6 +145,15 @@ export default function Navbar({ darkMode, toggleDark }) {
           About
         </NavLink>
 
+        <NavLink
+          to="/beyond-the-plate"
+          className={({ isActive }) => `nav-beyond-link${isActive ? ' active' : ''}`}
+          id="nav-beyond-the-plate"
+        >
+          <FontAwesomeIcon icon={faHandHoldingHeart} style={{ marginRight: 6, fontSize: 13 }} />
+          Beyond the Plate
+        </NavLink>
+
         {user && (
           <NavLink
             to="/dashboard"
@@ -251,6 +261,19 @@ export default function Navbar({ darkMode, toggleDark }) {
                 </span>
                 <span className="ham-nav-text">How to Use</span>
                 <span className="ham-nav-badge">Guide</span>
+              </NavLink>
+
+              <NavLink
+                to="/beyond-the-plate"
+                className={({ isActive }) => `ham-nav-item ${isActive ? 'active' : ''}`}
+                onClick={() => setMenuOpen(false)}
+                role="menuitem"
+                id="ham-beyond-the-plate"
+              >
+                <span className="ham-nav-icon">
+                  <FontAwesomeIcon icon={faHandHoldingHeart} />
+                </span>
+                <span className="ham-nav-text">Beyond the Plate</span>
               </NavLink>
 
               <NavLink

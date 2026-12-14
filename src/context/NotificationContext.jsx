@@ -1,5 +1,13 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { useToast } from './ToastContext'
+import {
+  ensureBeyondDemoSeeded,
+  getActiveDonations,
+  getCommunityImpactSummary,
+  getCompletedDonations,
+  getDonationDemoPrefs,
+  getSurplusBatches,
+} from '../utils/donationStorage'
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -183,6 +191,137 @@ export function NotificationProvider({ user, children }) {
       return [newNotif, ...prev]
     })
   }, [])
+
+  // Evaluate Beyond the Plate notifications while app is active or reopened
+  useEffect(() => {
+    if (!user?.email) return
+
+    const evaluateBeyondNotifications = () => {
+      const prefs = getDonationDemoPrefs()
+      const includeDemo = Boolean(prefs.includeDemoData)
+      if (includeDemo) {
+        ensureBeyondDemoSeeded()
+      }
+
+      const dismissed = loadDismissed(user)
+      const notifyIfNew = (payload) => {
+        if (payload.eventKey && dismissed.has(payload.eventKey)) return
+        addNotification(payload)
+      }
+
+      const batches = getSurplusBatches(includeDemo)
+      const activeDonations = getActiveDonations(includeDemo)
+      const completedDonations = getCompletedDonations(includeDemo)
+      const impact = getCommunityImpactSummary(includeDemo)
+      const nowMs = Date.now()
+      const fourHoursMs = 4 * 60 * 60 * 1000
+
+      if (user.role === 'admin') {
+        batches.forEach(b => {
+          const demoTag = b.source === 'demo' ? ' [Demo]' : ''
+          if (b.computedStatus === 'Approved for Donation' && (b.availableKg || 0) > 0) {
+            notifyIfNew({
+              title: `Surplus Awaiting Allocation${demoTag}`,
+              message: `${b.availableKg} kg from ${b.mealDate} (${b.mealType}) is approved and ready for partner allocation.`,
+              category: 'reminder',
+              eventKey: `btp-admin-awaiting-${b.id}`,
+              actionLabel: 'Open Beyond the Plate',
+              actionPage: 'beyond-the-plate',
+            })
+          }
+          if (b.computedStatus === 'Expired' && (b.availableKg || 0) > 0) {
+            notifyIfNew({
+              title: `Expired Surplus Batch${demoTag}`,
+              message: `Batch ${b.id} (${b.mealDate} ${b.mealType}) passed its safe-use deadline and cannot be allocated.`,
+              category: 'reminder',
+              eventKey: `btp-admin-expired-${b.id}`,
+              actionLabel: 'Review Surplus',
+              actionPage: 'beyond-the-plate',
+            })
+          } else if (b.safeUseDeadline && b.computedStatus === 'Approved for Donation') {
+            const ms = new Date(b.safeUseDeadline).getTime()
+            if (!Number.isNaN(ms) && ms > nowMs && ms - nowMs <= fourHoursMs) {
+              notifyIfNew({
+                title: `Approaching Safe-Use Deadline${demoTag}`,
+                message: `Batch ${b.id} (${b.mealType}) expires within 4 hours.`,
+                category: 'reminder',
+                eventKey: `btp-admin-deadline-${b.id}`,
+                actionLabel: 'Allocate Now',
+                actionPage: 'beyond-the-plate',
+              })
+            }
+          }
+        })
+
+        activeDonations.forEach(d => {
+          const demoTag = d.source === 'demo' ? ' [Demo]' : ''
+          if (d.lifecycleStatus === 'Awaiting Acceptance') {
+            notifyIfNew({
+              title: `Pending Partner Acceptance${demoTag}`,
+              message: `${d.partnerName} (${d.quantityKg} kg) is awaiting acceptance confirmation.`,
+              category: 'reminder',
+              eventKey: `btp-admin-pending-${d.id}`,
+              actionLabel: 'Manage Donations',
+              actionPage: 'beyond-the-plate',
+            })
+          }
+        })
+
+        completedDonations.slice(0, 3).forEach(d => {
+          const demoTag = d.source === 'demo' ? ' [Demo]' : ''
+          notifyIfNew({
+            title: `Delivery Confirmed${demoTag}`,
+            message: `${d.deliveredKg || d.quantityKg} kg confirmed delivered to ${d.partnerName}.`,
+            category: 'announcement',
+            eventKey: `btp-admin-delivered-${d.id}`,
+            actionLabel: 'View Impact',
+            actionPage: 'beyond-the-plate',
+          })
+        })
+      } else if (user.role === 'student') {
+        completedDonations.slice(0, 2).forEach(d => {
+          const demoTag = d.source === 'demo' ? ' [Demo]' : ''
+          notifyIfNew({
+            title: `Community Donation Completed${demoTag}`,
+            message: `${d.deliveredKg || d.quantityKg} kg of safe surplus from ${d.mealDate} (${d.mealType}) was shared with ${d.partnerName}.`,
+            category: 'announcement',
+            eventKey: `btp-student-delivered-${d.id}`,
+            actionLabel: 'Explore Beyond the Plate',
+            actionPage: 'beyond-the-plate',
+          })
+        })
+
+        const milestones = [250, 100, 50]
+        const hit = milestones.find(m => impact.totalFoodRescuedKg >= m)
+        if (hit) {
+          notifyIfNew({
+            title: `Community Milestone: ${hit}+ kg Rescued`,
+            message: `PlateSync campus food recovery has reached ${impact.totalFoodRescuedKg} kg (${impact.estimatedMealEquivalents} est. meal equivalents at 0.4 kg/meal).`,
+            category: 'announcement',
+            eventKey: `btp-student-milestone-${hit}-${includeDemo ? 'demo' : 'real'}`,
+            actionLabel: 'View Community Impact',
+            actionPage: 'beyond-the-plate',
+          })
+        }
+
+        const todayStr = new Date().toISOString().slice(0, 10)
+        notifyIfNew({
+          title: 'Plan Better. Waste Less. Share More.',
+          message: 'Confirming or cancelling meals in the 45-minute window prevents overcooking; safe unserved surplus is shared via Beyond the Plate.',
+          category: 'reminder',
+          eventKey: `btp-student-awareness-${todayStr}`,
+          actionLabel: 'Beyond the Plate',
+          actionPage: 'beyond-the-plate',
+        })
+      }
+    }
+
+    evaluateBeyondNotifications()
+    window.addEventListener('plateSyncSurplusUpdate', evaluateBeyondNotifications)
+    return () => {
+      window.removeEventListener('plateSyncSurplusUpdate', evaluateBeyondNotifications)
+    }
+  }, [user, addNotification])
 
   const markRead = useCallback((id) => {
     setNotifications(prev => prev.map(n => n.id === id ? { ...n, read: true } : n))

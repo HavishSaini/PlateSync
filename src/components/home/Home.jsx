@@ -15,7 +15,8 @@ import {
   faBell,
   faChartPie,
   faTrashCan,
-  faSeedling
+  faSeedling,
+  faHandHoldingHeart
 } from '@fortawesome/free-solid-svg-icons'
 import mealBreakfastImg from '../../assets/meal_breakfast.jpg'
 import mealLunchImg from '../../assets/meal_lunch.jpg'
@@ -673,6 +674,54 @@ export default function Home({ onGetStarted }) {
                 <FontAwesomeIcon icon={faSeedling} style={{ color: '#138052' }} />
               </div>
             </div>
+          </div>
+        </div>
+      </section>
+
+      {/* ── 4B. BEYOND THE PLATE (WASTE LESS · SHARE MORE) ────────── */}
+      <section className="home-beyond-section">
+        <div className="section-inner">
+          <div className="home-beyond-head">
+            <div>
+              <span className="section-kicker">BEYOND THE PLATE · GOOD FOOD DESERVES A SECOND CHANCE</span>
+              <h2 className="section-title">Plan Better. Waste Less. Share More.</h2>
+              <p className="home-beyond-desc">
+                PlateSync works on two fronts: preventing avoidable overproduction in the hostel
+                kitchen and redistributing safe, unserved surplus to verified community organizations.
+              </p>
+            </div>
+            <button
+              type="button"
+              className="primary-button"
+              onClick={() => navigate('/beyond-the-plate')}
+            >
+              Explore Beyond the Plate
+              <FontAwesomeIcon icon={faArrowRight} style={{ marginLeft: 8 }} />
+            </button>
+          </div>
+
+          <div className="home-beyond-grid">
+            <article className="home-beyond-card">
+              <div className="home-beyond-icon">
+                <FontAwesomeIcon icon={faSeedling} />
+              </div>
+              <h3>Waste Less</h3>
+              <p>
+                Smart meal booking and demand forecasting help the mess prepare appropriate
+                quantities of food.
+              </p>
+            </article>
+
+            <article className="home-beyond-card">
+              <div className="home-beyond-icon warm">
+                <FontAwesomeIcon icon={faHandHoldingHeart} />
+              </div>
+              <h3>Share More</h3>
+              <p>
+                Safe, unserved surplus food can be redistributed through verified community
+                partners — NGOs, orphanages, old age homes, and community kitchens.
+              </p>
+            </article>
           </div>
         </div>
       </section>

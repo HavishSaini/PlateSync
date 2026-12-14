@@ -51,6 +51,17 @@ import {
   calculateMealWiseFeedback,
   calculateFeedbackParticipation,
 } from './feedbackStorage'
+import {
+  AVG_MEAL_EQUIVALENT_KG,
+  DONATION_LIFECYCLE_STATUSES,
+  ensureBeyondDemoSeeded,
+  getDonationRecords,
+  getSurplusBatches,
+} from './donationStorage'
+import {
+  PARTNER_CATEGORIES,
+  getAllPartners,
+} from './donationPartnerStorage'
 
 export const REPORT_TYPES = [
   {
@@ -99,9 +110,14 @@ export const REPORT_TYPES = [
     description: 'Overall & category ratings, star distributions, meal satisfaction, and written reviews.',
   },
   {
+    id: 'beyond_the_plate',
+    label: 'Beyond the Plate Report',
+    description: 'Surplus batches, confirmed donations, meal equivalents, partner summaries, and lifecycle status.',
+  },
+  {
     id: 'comprehensive',
     label: 'Comprehensive Mess Operations Report',
-    description: 'Combined executive summary across bookings, attendance, waste, inventory, feedback, and issues.',
+    description: 'Combined executive summary across bookings, attendance, waste, inventory, feedback, issues, and Beyond the Plate.',
   },
 ]
 
@@ -158,6 +174,14 @@ export const REPORT_FILTER_CONFIG = {
     dateRange: true,
     meal: true,
     demoToggle: true,
+  },
+  beyond_the_plate: {
+    dateRange: true,
+    meal: true,
+    demoToggle: true,
+    donationPartner: true,
+    partnerCategory: true,
+    donationStatus: true,
   },
   comprehensive: {
     dateRange: true,
@@ -1261,6 +1285,138 @@ function buildFeedbackReport({ bounds, mealFilter, includeDemoData }) {
   }
 }
 
+function buildBeyondThePlateReport({
+  bounds,
+  mealFilter,
+  partnerFilter = 'All',
+  partnerCategoryFilter = 'All',
+  donationStatusFilter = 'All',
+  includeDemoData,
+}) {
+  if (includeDemoData) {
+    ensureBeyondDemoSeeded()
+  }
+
+  const allBatches = getSurplusBatches(includeDemoData).filter(b => {
+    if (!b.mealDate || b.mealDate < bounds.startDate || b.mealDate > bounds.endDate) return false
+    if (mealFilter !== 'All' && String(b.mealType || '').toLowerCase() !== mealFilter.toLowerCase()) {
+      return false
+    }
+    return true
+  })
+
+  const allDonations = getDonationRecords(includeDemoData).filter(d => {
+    if (!d.mealDate || d.mealDate < bounds.startDate || d.mealDate > bounds.endDate) return false
+    if (mealFilter !== 'All' && String(d.mealType || '').toLowerCase() !== mealFilter.toLowerCase()) {
+      return false
+    }
+    if (partnerFilter !== 'All' && d.partnerId !== partnerFilter) return false
+    if (partnerCategoryFilter !== 'All' && d.partnerCategory !== partnerCategoryFilter) return false
+    if (donationStatusFilter !== 'All' && d.lifecycleStatus !== donationStatusFilter) return false
+    return true
+  })
+
+  const delivered = allDonations.filter(d => d.lifecycleStatus === 'Delivered')
+  const registeredKg = +allBatches.reduce((s, b) => s + (Number(b.totalQuantityKg) || 0), 0).toFixed(1)
+  const confirmedDonatedKg = +delivered
+    .reduce((s, d) => s + (Number(d.deliveredKg || d.quantityKg) || 0), 0)
+    .toFixed(1)
+  const discardedKg = +allBatches.reduce((s, b) => s + (Number(b.discardedKg) || 0), 0).toFixed(1)
+  const pendingKg = +allBatches
+    .reduce((s, b) => s + (Number(b.reservedKg || 0) + Number(b.acceptedKg || 0)), 0)
+    .toFixed(1)
+  const rescueRate =
+    registeredKg > 0 ? +Math.min(100, (confirmedDonatedKg / registeredKg) * 100).toFixed(1) : null
+  const estimatedMealEquivalents =
+    confirmedDonatedKg > 0 ? Math.round(confirmedDonatedKg / AVG_MEAL_EQUIVALENT_KG) : 0
+
+  const partnerIds = new Set(delivered.map(d => d.partnerId).filter(Boolean))
+  const hasDemoRecords =
+    allBatches.some(b => b.source === 'demo') || allDonations.some(d => d.source === 'demo')
+
+  // Meal-wise summary for chart
+  const mealChartData = MEAL_TYPES.map(m => {
+    const mBatches = allBatches.filter(b => String(b.mealType || '').toLowerCase() === m.id)
+    const mDelivered = delivered.filter(d => String(d.mealType || '').toLowerCase() === m.id)
+    return {
+      mealName: m.name,
+      registeredKg: +mBatches.reduce((s, b) => s + (Number(b.totalQuantityKg) || 0), 0).toFixed(1),
+      donatedKg: +mDelivered
+        .reduce((s, d) => s + (Number(d.deliveredKg || d.quantityKg) || 0), 0)
+        .toFixed(1),
+    }
+  })
+
+  const columns = [
+    { key: 'id', label: 'Donation ID' },
+    { key: 'mealDate', label: 'Meal Date' },
+    { key: 'mealType', label: 'Meal' },
+    { key: 'partnerName', label: 'Recipient Partner' },
+    { key: 'partnerCategory', label: 'Category' },
+    { key: 'allocatedKg', label: 'Allocated (kg)' },
+    { key: 'acceptedKg', label: 'Accepted (kg)' },
+    { key: 'deliveredKg', label: 'Delivered (kg)' },
+    { key: 'lifecycleStatus', label: 'Status' },
+    { key: 'itemsSummary', label: 'Food Items' },
+    { key: 'dataSource', label: 'Data Source' },
+  ]
+
+  const rows = allDonations.map(d => ({
+    id: d.id,
+    mealDate: d.mealDate,
+    mealType: d.mealType,
+    partnerName: d.partnerName,
+    partnerCategory: d.partnerCategory,
+    allocatedKg: Number(d.allocatedKg || d.quantityKg || 0),
+    acceptedKg: Number(d.acceptedKg || 0),
+    deliveredKg: Number(d.deliveredKg || 0),
+    lifecycleStatus: d.lifecycleStatus,
+    itemsSummary: Array.isArray(d.items)
+      ? d.items.map(i => `${i.foodName} (${i.deliveredKg || i.allocatedKg} kg)`).join(', ')
+      : 'N/A',
+    dataSource: d.source === 'demo' ? 'Demo' : 'Actual',
+  }))
+
+  return {
+    reportType: 'beyond_the_plate',
+    title: 'Beyond the Plate — Surplus Redistribution Report',
+    subtitle: 'Surplus food batches, confirmed deliveries, partner contributions, and lifecycle tracking',
+    dateBounds: bounds,
+    isSnapshot: false,
+    includeDemoData,
+    hasDemoRecords,
+    demoNotice: getDemoNotice(includeDemoData, hasDemoRecords),
+    limitations: [
+      `Estimated meal equivalents use ${AVG_MEAL_EQUIVALENT_KG} kg per meal equivalent as a planning estimate — not verified people fed.`,
+      'Private partner contact details, internal staff notes, and delivery attachments are excluded from exports by default.',
+      'Delivery confirmations are recorded locally by mess admins in browser localStorage without independent third-party verification.',
+    ],
+    summaryCards: [
+      { label: 'Registered Surplus', value: `${registeredKg} kg`, detail: `${allBatches.length} batch(es)` },
+      { label: 'Confirmed Donated', value: `${confirmedDonatedKg} kg`, detail: `${delivered.length} delivered` },
+      { label: 'Participating Partners', value: `${partnerIds.size}`, detail: 'With confirmed deliveries' },
+      { label: 'Est. Meal Equivalents', value: `${estimatedMealEquivalents}`, detail: `At ${AVG_MEAL_EQUIVALENT_KG} kg/meal` },
+      { label: 'Food Rescue Rate', value: rescueRate !== null ? `${rescueRate}%` : 'N/A', detail: 'Delivered / registered surplus' },
+      { label: 'Pending / Discarded', value: `${pendingKg} / ${discardedKg} kg`, detail: 'In-flight vs. expired/unsuitable' },
+    ],
+    columns,
+    rows,
+    chartData: mealChartData.some(m => m.registeredKg > 0 || m.donatedKg > 0)
+      ? {
+          title: 'Meal-Wise Surplus Registered vs. Confirmed Donated (kg)',
+          type: 'bar',
+          xKey: 'mealName',
+          data: mealChartData,
+          series: [
+            { key: 'registeredKg', label: 'Registered (kg)', color: '#64748b' },
+            { key: 'donatedKg', label: 'Donated (kg)', color: '#138052' },
+          ],
+        }
+      : null,
+    recordCount: rows.length,
+  }
+}
+
 function buildComprehensiveReport(params) {
   const booking = buildBookingReport(params)
   const attendance = buildAttendanceReport(params)
@@ -1271,12 +1427,14 @@ function buildComprehensiveReport(params) {
   const mealConsumption = buildMealConsumptionReport(params)
   const issues = buildIssueReport(params)
   const feedback = buildFeedbackReport(params)
+  const beyond = buildBeyondThePlateReport(params)
 
   const hasDemoRecords =
     booking.hasDemoRecords ||
     attendance.hasDemoRecords ||
     waste.hasDemoRecords ||
-    feedback.hasDemoRecords
+    feedback.hasDemoRecords ||
+    beyond.hasDemoRecords
 
   const allLimitations = Array.from(
     new Set([
@@ -1286,6 +1444,7 @@ function buildComprehensiveReport(params) {
       ...sustainability.limitations,
       ...issues.limitations,
       ...feedback.limitations,
+      ...beyond.limitations,
     ])
   )
 
@@ -1299,6 +1458,7 @@ function buildComprehensiveReport(params) {
     { id: 'meal_consumption', title: '8. Meal-Wise Ingredient Consumption', ...mealConsumption },
     { id: 'issues', title: '9. Issue Resolution Statistics', ...issues },
     { id: 'feedback', title: '10. Meal Feedback & Satisfaction', ...feedback },
+    { id: 'beyond_the_plate', title: '11. Beyond the Plate (Surplus Redistribution)', ...beyond },
   ]
 
   const totalRecordCount = sections.reduce((sum, sec) => sum + sec.recordCount, 0)
@@ -1320,6 +1480,7 @@ function buildComprehensiveReport(params) {
       { label: 'Inventory Value (Snapshot)', value: inventory.summaryCards[1].value, detail: `${inventory.summaryCards[0].value} active items` },
       { label: 'Stock Transactions', value: transactions.summaryCards[0].value, detail: `${mealConsumption.summaryCards[0].value} meal batches` },
       { label: 'Issue Resolution', value: issues.summaryCards[3].value, detail: `${issues.summaryCards[2].value} of ${issues.summaryCards[0].value} resolved` },
+      { label: 'Surplus Rescued', value: beyond.summaryCards[1].value, detail: `${beyond.summaryCards[3].value} est. meal eq.` },
     ],
     columns: [],
     rows: [],
@@ -1343,6 +1504,9 @@ export function generateReportData({
   transactionSourceFilter = 'All',
   issueStatusFilter = 'All',
   issuePriorityFilter = 'All',
+  partnerFilter = 'All',
+  partnerCategoryFilter = 'All',
+  donationStatusFilter = 'All',
   includeDemoData = false,
   now = new Date(),
 } = {}) {
@@ -1356,6 +1520,9 @@ export function generateReportData({
     transactionSourceFilter,
     issueStatusFilter,
     issuePriorityFilter,
+    partnerFilter,
+    partnerCategoryFilter,
+    donationStatusFilter,
     includeDemoData: Boolean(includeDemoData),
   }
 
@@ -1388,6 +1555,9 @@ export function generateReportData({
     case 'feedback':
       report = buildFeedbackReport(params)
       break
+    case 'beyond_the_plate':
+      report = buildBeyondThePlateReport(params)
+      break
     case 'comprehensive':
       report = buildComprehensiveReport(params)
       break
@@ -1413,4 +1583,12 @@ export function generateReportData({
   }
 }
 
-export { ALL_STATUSES, SEVERITIES, INVENTORY_CATEGORIES, TRANSACTION_TYPES }
+export {
+  ALL_STATUSES,
+  SEVERITIES,
+  INVENTORY_CATEGORIES,
+  TRANSACTION_TYPES,
+  PARTNER_CATEGORIES,
+  DONATION_LIFECYCLE_STATUSES,
+  getAllPartners,
+}

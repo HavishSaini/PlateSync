@@ -20,6 +20,7 @@ export default function Footer() {
           <Link to="/" onClick={scrollToTop}>Home</Link>
           <Link to="/menu" onClick={scrollToTop}>Menu</Link>
           <Link to="/how-to-use" onClick={scrollToTop}>About</Link>
+          <Link to="/beyond-the-plate" onClick={scrollToTop}>Beyond the Plate</Link>
           <Link to="/contact" onClick={scrollToTop} id="footer-contact-btn">Contact</Link>
         </nav>
 

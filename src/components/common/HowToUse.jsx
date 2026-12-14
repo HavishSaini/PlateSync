@@ -21,6 +21,7 @@ import {
   faCircleQuestion,
   faChevronDown,
   faArrowRight,
+  faHandHoldingHeart,
 } from '@fortawesome/free-solid-svg-icons'
 import './HowToUse.css'
 
@@ -61,6 +62,13 @@ export default function HowToUse({ onNavigate, user }) {
       title: 'Report Issues & Get Notifications',
       desc: 'Encountered cold food, hygiene issues, or shortages? Submit an issue report with photos and track resolution live.',
       tip: 'Keep an eye on the notification bell for real-time announcements from mess administrators.'
+    },
+    {
+      num: 'Step 5',
+      icon: faHandHoldingHeart,
+      title: 'Explore Beyond the Plate',
+      desc: 'See how your 45-minute pre-bookings prevent overcooking, and view verified community food redistribution stats on Beyond the Plate.',
+      tip: 'Open "Beyond the Plate" from the top navigation bar to view completed donations and impact trends.'
     }
   ]
 
@@ -92,6 +100,13 @@ export default function HowToUse({ onNavigate, user }) {
       title: 'Resolve Student Issue Reports',
       desc: 'Review submitted hygiene, quality, or portion tickets. Update ticket status to "In Progress" or "Resolved" with administrative notes.',
       tip: 'Resolved tickets provide transparent feedback and maintain high student satisfaction.'
+    },
+    {
+      num: 'Step 5',
+      icon: faHandHoldingHeart,
+      title: 'Redistribute Safe Surplus (Beyond the Plate)',
+      desc: 'Register unserved surplus batches after service, complete the mandatory food safety assessment, discover or select verified partners, and confirm pickup/delivery.',
+      tip: 'Only staff-approved, unserved food within its safe-use window can be allocated; plate waste is never donated.'
     }
   ]
 
@@ -111,6 +126,10 @@ export default function HowToUse({ onNavigate, user }) {
     {
       q: 'Can I cancel my meal booking?',
       a: 'Yes! You can cancel your booking anytime before the meal commences directly from your "Today\'s Meals" dashboard cards.'
+    },
+    {
+      q: 'How does Beyond the Plate food redistribution work?',
+      a: 'After meal service ends, mess staff inspect any unserved, safe food and record a mandatory food safety assessment. Approved surplus is allocated to verified NGOs, shelters, or community kitchens, tracked through acceptance and delivery confirmation, and summarized on the public Beyond the Plate page.'
     }
   ]
 
@@ -162,8 +181,8 @@ export default function HowToUse({ onNavigate, user }) {
         </h2>
         <p className="workflow-section-desc">
           {roleTab === 'student'
-            ? 'Follow these 4 simple steps to ensure your meals are prepared fresh and food waste is avoided.'
-            : 'Key administrative routines for forecasting demand, editing menus, and maintaining dining hygiene.'}
+            ? 'Follow these 5 simple steps to ensure your meals are prepared fresh, food waste is avoided, and safe surplus helps the community.'
+            : 'Key administrative routines for forecasting demand, editing menus, maintaining hygiene, and redistributing safe surplus.'}
         </p>
 
         <div className="steps-grid">

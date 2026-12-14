@@ -55,6 +55,9 @@ export default function ReportsDashboard({ user }) {
     transactionSourceFilter: 'All',
     issueStatusFilter: 'All',
     issuePriorityFilter: 'All',
+    partnerFilter: 'All',
+    partnerCategoryFilter: 'All',
+    donationStatusFilter: 'All',
     includeDemoData: false,
   })
 

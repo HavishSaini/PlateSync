@@ -47,6 +47,7 @@ import {
   calculateWasteAnalytics,
   calculateHistoricalTrends,
   calculateSustainabilityMetrics,
+  calculateBeyondAnalyticsIntegration,
 } from '../../utils/analyticsStorage'
 import { getAllBookings } from '../../utils/bookingStorage'
 import {
@@ -111,11 +112,13 @@ export default function AnalyticsView({ user }) {
     window.addEventListener('plateSyncAnalyticsUpdate', handleSync)
     window.addEventListener('plateSyncBookingUpdate', handleSync)
     window.addEventListener('plateSyncFeedbackUpdate', handleSync)
+    window.addEventListener('plateSyncSurplusUpdate', handleSync)
     window.addEventListener('storage', handleSync)
     return () => {
       window.removeEventListener('plateSyncAnalyticsUpdate', handleSync)
       window.removeEventListener('plateSyncBookingUpdate', handleSync)
       window.removeEventListener('plateSyncFeedbackUpdate', handleSync)
+      window.removeEventListener('plateSyncSurplusUpdate', handleSync)
       window.removeEventListener('storage', handleSync)
     }
   }, [])
@@ -195,9 +198,20 @@ export default function AnalyticsView({ user }) {
     () => calculateHistoricalTrends({ sessions: filteredSessions, wasteRecords: filteredWaste }),
     [filteredSessions, filteredWaste]
   )
+  const beyondMetrics = useMemo(
+    () =>
+      calculateBeyondAnalyticsIntegration({
+        wasteRecords: filteredWaste,
+        startDate: rangeBounds.startDate,
+        endDate: rangeBounds.endDate,
+        includeDemoData,
+      }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [filteredWaste, rangeBounds.startDate, rangeBounds.endDate, includeDemoData, refreshTick]
+  )
   const sustainability = useMemo(
-    () => calculateSustainabilityMetrics({ wasteRecords: filteredWaste }),
-    [filteredWaste]
+    () => calculateSustainabilityMetrics({ wasteRecords: filteredWaste, beyondMetrics }),
+    [filteredWaste, beyondMetrics]
   )
 
   const feedbackMetrics = useMemo(() => {
@@ -888,7 +902,31 @@ export default function AnalyticsView({ user }) {
                 <div className="sustainability-stat">
                   <small>Est. Water Footprint Saved</small>
                   <strong>{sustainability.estimatedWaterSavedLiters.toLocaleString()} L</strong>
-                  <span>~{sustainability.estimatedMealsEquivalent.toLocaleString()} meal equivalents</span>
+                  <span>~{sustainability.estimatedMealsEquivalent.toLocaleString()} prevention meal eq.</span>
+                </div>
+
+                <div className="sustainability-stat">
+                  <small>Surplus Food Rescued</small>
+                  <strong>{sustainability.surplusRescuedKg} kg</strong>
+                  <span>Confirmed delivered via Beyond the Plate</span>
+                </div>
+
+                <div className="sustainability-stat">
+                  <small>Actual Discarded Food</small>
+                  <strong>{sustainability.actualDiscardedKg} kg</strong>
+                  <span>{sustainability.totalWastedKg} kg mess waste + {sustainability.discardedSurplusKg} kg expired/discarded</span>
+                </div>
+
+                <div className="sustainability-stat">
+                  <small>Est. Rescue Env. Impact</small>
+                  <strong>{sustainability.rescueCo2SavedKg} kg CO₂e</strong>
+                  <span>~{sustainability.rescueWaterSavedLiters.toLocaleString()} L water (distinct from prevention)</span>
+                </div>
+
+                <div className="sustainability-stat">
+                  <small>Est. Social Impact</small>
+                  <strong>{sustainability.estimatedSocialMealEquivalents.toLocaleString()}</strong>
+                  <span>Est. meal equivalents at 0.4 kg/meal (not verified people fed)</span>
                 </div>
               </div>
 
@@ -928,6 +966,103 @@ export default function AnalyticsView({ user }) {
             </div>
           </>
         )}
+      </section>
+
+      {/* ── E2. Beyond the Plate Surplus & Food Rescue Analytics ── */}
+      <section className="analytics-card">
+        <div className="analytics-card-header">
+          <div>
+            <p className="section-label">BEYOND THE PLATE · SURPLUS &amp; RESCUE</p>
+            <h3>Food Quantity Reconciliation &amp; Redistribution</h3>
+            <p>
+              Tracks confirmed delivered surplus alongside mess food preparation and waste for {rangeBounds.label}.
+              {includeDemoData ? ' (Includes labelled Demo records)' : ' (Actual operational records only)'}
+            </p>
+          </div>
+        </div>
+
+        <div className="analytics-highlight-row" style={{ gridTemplateColumns: 'repeat(4, 1fr)' }}>
+          <div className="analytics-highlight-pill">
+            <small>TOTAL PREPARED / MESS CONSUMED</small>
+            <strong>{beyondMetrics.totalPreparedKg} / {beyondMetrics.messConsumedKg} kg</strong>
+            <span>From Waste Analysis logs</span>
+          </div>
+          <div className="analytics-highlight-pill">
+            <small>REGISTERED / CONFIRMED DONATED</small>
+            <strong>{beyondMetrics.registeredSurplusKg} / {beyondMetrics.confirmedDonatedKg} kg</strong>
+            <span>{beyondMetrics.completedDonationsCount} delivered · {beyondMetrics.participatingPartnersCount} partner(s)</span>
+          </div>
+          <div className="analytics-highlight-pill">
+            <small>PENDING / DISCARDED SURPLUS</small>
+            <strong>{beyondMetrics.pendingOrReservedKg} / {beyondMetrics.discardedSurplusKg} kg</strong>
+            <span>{beyondMetrics.remainingSurplusKg} kg remaining unallocated</span>
+          </div>
+          <div className="analytics-highlight-pill">
+            <small>UTILIZATION / RESCUE RATE</small>
+            <strong>
+              {beyondMetrics.foodUtilizationPercent !== null ? `${beyondMetrics.foodUtilizationPercent}%` : 'N/A'} /{' '}
+              {beyondMetrics.surplusRescueRate !== null ? `${beyondMetrics.surplusRescueRate}%` : 'N/A'}
+            </strong>
+            <span>
+              Actual waste: {beyondMetrics.actualWastePercent !== null ? `${beyondMetrics.actualWastePercent}%` : 'N/A'}
+            </span>
+          </div>
+        </div>
+
+        <div className="analytics-two-col" style={{ marginTop: 18 }}>
+          <div>
+            <h4 style={{ margin: '0 0 10px', fontSize: 14, color: 'var(--text-primary)' }}>
+              Meal-Wise Surplus &amp; Confirmed Donations (kg)
+            </h4>
+            {!beyondMetrics.hasSurplusData ? (
+              <div className="analytics-empty">No surplus batches or donations in this period.</div>
+            ) : (
+              <div className="analytics-chart-box">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={beyondMetrics.byMeal} margin={{ top: 10, right: 12, left: 0, bottom: 5 }}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
+                    <XAxis dataKey="mealName" stroke="var(--text-secondary)" fontSize={12} />
+                    <YAxis stroke="var(--text-secondary)" fontSize={12} unit=" kg" />
+                    <Tooltip contentStyle={TOOLTIP_STYLE} />
+                    <Legend />
+                    <Bar dataKey="registeredKg" name="Registered Surplus (kg)" fill={CHART_COLORS.slate} radius={[4, 4, 0, 0]} />
+                    <Bar dataKey="donatedKg" name="Confirmed Donated (kg)" fill={CHART_COLORS.emerald} radius={[4, 4, 0, 0]} />
+                    <Bar dataKey="discardedKg" name="Discarded (kg)" fill={CHART_COLORS.red} radius={[4, 4, 0, 0]} />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+            )}
+          </div>
+
+          <div>
+            <h4 style={{ margin: '0 0 10px', fontSize: 14, color: 'var(--text-primary)' }}>
+              {trendGranularity === 'weekly' ? 'Weekly' : 'Daily'} Confirmed Donation Trend (kg)
+            </h4>
+            {(trendGranularity === 'weekly' ? beyondMetrics.weeklyTrends : beyondMetrics.dailyTrends).length === 0 ? (
+              <div className="analytics-empty">No confirmed deliveries in this period to plot trends.</div>
+            ) : (
+              <div className="analytics-chart-box">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart
+                    data={trendGranularity === 'weekly' ? beyondMetrics.weeklyTrends : beyondMetrics.dailyTrends}
+                    margin={{ top: 10, right: 12, left: 0, bottom: 5 }}
+                  >
+                    <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
+                    <XAxis dataKey="label" stroke="var(--text-secondary)" fontSize={12} />
+                    <YAxis stroke="var(--text-secondary)" fontSize={12} unit=" kg" />
+                    <Tooltip contentStyle={TOOLTIP_STYLE} />
+                    <Bar dataKey="donatedKg" name="Confirmed Donated (kg)" fill={CHART_COLORS.emeraldLight} radius={[4, 4, 0, 0]} />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+            )}
+          </div>
+        </div>
+
+        <div className="assumptions-box" style={{ marginTop: 14 }}>
+          <FontAwesomeIcon icon={faCircleInfo} style={{ color: 'var(--accent)', marginRight: 6 }} />
+          <strong>Reconciliation Note:</strong> {beyondMetrics.reconciliationNote}
+        </div>
       </section>
 
       {/* ── F. Meal Satisfaction & Feedback Analytics ── */}

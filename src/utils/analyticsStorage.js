@@ -9,6 +9,12 @@ import {
   DEFAULT_HISTORICAL_ATTENDANCE,
 } from './attendanceStorage'
 import { getConfirmedBookings } from './bookingStorage'
+import {
+  AVG_MEAL_EQUIVALENT_KG,
+  ensureBeyondDemoSeeded,
+  getDonationRecords,
+  getSurplusBatches,
+} from './donationStorage'
 import { DEFAULT_MEALS } from './menuStorage'
 
 const WASTE_RECORDS_KEY = 'plateSyncWasteRecords'
@@ -779,7 +785,141 @@ export function calculateHistoricalTrends({ sessions = [], wasteRecords = [] }) 
   return { daily, weekly }
 }
 
-export function calculateSustainabilityMetrics({ wasteRecords = [] }) {
+export function calculateBeyondAnalyticsIntegration({
+  wasteRecords = [],
+  startDate = '',
+  endDate = '',
+  includeDemoData = true,
+} = {}) {
+  if (includeDemoData) {
+    ensureBeyondDemoSeeded()
+  }
+
+  const inRange = (dateStr) => {
+    if (!dateStr) return false
+    if (startDate && dateStr < startDate) return false
+    if (endDate && dateStr > endDate) return false
+    return true
+  }
+
+  const batches = getSurplusBatches(includeDemoData).filter(b => inRange(b.mealDate))
+  const donations = getDonationRecords(includeDemoData).filter(d => inRange(d.mealDate))
+  const delivered = donations.filter(d => d.lifecycleStatus === 'Delivered')
+
+  const totalPreparedKg = +wasteRecords
+    .reduce((sum, w) => sum + (Number(w.foodCookedKg) || 0), 0)
+    .toFixed(1)
+  const messWasteLoggedKg = +wasteRecords
+    .reduce((sum, w) => sum + (Number(w.foodWastedKg) || 0), 0)
+    .toFixed(1)
+  const messConsumedKg = +Math.max(0, totalPreparedKg - messWasteLoggedKg).toFixed(1)
+
+  const registeredSurplusKg = +batches
+    .reduce((sum, b) => sum + (Number(b.totalQuantityKg) || 0), 0)
+    .toFixed(1)
+  const confirmedDonatedKg = +delivered
+    .reduce((sum, d) => sum + (Number(d.deliveredKg || d.quantityKg) || 0), 0)
+    .toFixed(1)
+  const discardedSurplusKg = +batches
+    .reduce((sum, b) => sum + (Number(b.discardedKg) || 0), 0)
+    .toFixed(1)
+  const pendingOrReservedKg = +batches
+    .reduce((sum, b) => sum + (Number(b.reservedKg || 0) + Number(b.acceptedKg || 0)), 0)
+    .toFixed(1)
+  const remainingSurplusKg = +batches
+    .reduce((sum, b) => sum + (Number(b.availableKg) || 0), 0)
+    .toFixed(1)
+
+  const surplusRescueRate =
+    registeredSurplusKg > 0
+      ? +Math.min(100, (confirmedDonatedKg / registeredSurplusKg) * 100).toFixed(1)
+      : null
+
+  // Double-counting guard: legacy wasteRecords derive messConsumedKg = cooked - wasted.
+  // We cap (messConsumedKg + confirmedDonatedKg) at totalPreparedKg so utilization never exceeds 100%.
+  const foodUtilizationPercent =
+    totalPreparedKg > 0
+      ? +((Math.min(totalPreparedKg, messConsumedKg + confirmedDonatedKg) / totalPreparedKg) * 100).toFixed(1)
+      : null
+
+  const actualWastePercent =
+    totalPreparedKg > 0
+      ? +((messWasteLoggedKg / totalPreparedKg) * 100).toFixed(1)
+      : null
+
+  const byMeal = MEAL_TYPES.map(meal => {
+    const mBatches = batches.filter(
+      b => String(b.mealId || b.mealType || '').toLowerCase() === meal.id
+    )
+    const mDelivered = delivered.filter(
+      d => String(d.mealId || d.mealType || '').toLowerCase() === meal.id
+    )
+    const reg = +mBatches.reduce((s, b) => s + (Number(b.totalQuantityKg) || 0), 0).toFixed(1)
+    const don = +mDelivered.reduce((s, d) => s + (Number(d.deliveredKg || d.quantityKg) || 0), 0).toFixed(1)
+    const disc = +mBatches.reduce((s, b) => s + (Number(b.discardedKg) || 0), 0).toFixed(1)
+    return {
+      mealId: meal.id,
+      mealName: meal.name,
+      registeredKg: reg,
+      donatedKg: don,
+      discardedKg: disc,
+      rescueRate: reg > 0 ? +Math.min(100, (don / reg) * 100).toFixed(1) : null,
+    }
+  })
+
+  const dailyMap = new Map()
+  delivered.forEach(d => {
+    if (!d.mealDate) return
+    const cur = dailyMap.get(d.mealDate) || { date: d.mealDate, donatedKg: 0, count: 0 }
+    cur.donatedKg = +(cur.donatedKg + (Number(d.deliveredKg || d.quantityKg) || 0)).toFixed(1)
+    cur.count += 1
+    dailyMap.set(d.mealDate, cur)
+  })
+  const dailyTrends = Array.from(dailyMap.values())
+    .sort((a, b) => a.date.localeCompare(b.date))
+    .map(row => ({ ...row, label: formatShortDate(row.date) }))
+
+  const weeklyMap = new Map()
+  dailyTrends.forEach(d => {
+    const wk = getWeekStartStr(d.date)
+    const cur = weeklyMap.get(wk) || { weekStart: wk, donatedKg: 0, count: 0 }
+    cur.donatedKg = +(cur.donatedKg + d.donatedKg).toFixed(1)
+    cur.count += d.count
+    weeklyMap.set(wk, cur)
+  })
+  const weeklyTrends = Array.from(weeklyMap.values())
+    .sort((a, b) => a.weekStart.localeCompare(b.weekStart))
+    .map(w => ({ ...w, label: `Wk ${formatShortDate(w.weekStart)}` }))
+
+  const participatingPartnersCount = new Set(delivered.map(d => d.partnerId).filter(Boolean)).size
+  const estimatedMealEquivalents =
+    confirmedDonatedKg > 0 ? Math.round(confirmedDonatedKg / AVG_MEAL_EQUIVALENT_KG) : 0
+
+  return {
+    totalPreparedKg,
+    messConsumedKg,
+    messWasteLoggedKg,
+    registeredSurplusKg,
+    confirmedDonatedKg,
+    discardedSurplusKg,
+    pendingOrReservedKg,
+    remainingSurplusKg,
+    surplusRescueRate,
+    foodUtilizationPercent,
+    actualWastePercent,
+    completedDonationsCount: delivered.length,
+    participatingPartnersCount,
+    estimatedMealEquivalents,
+    byMeal,
+    dailyTrends,
+    weeklyTrends,
+    hasSurplusData: batches.length > 0 || delivered.length > 0,
+    reconciliationNote:
+      'Legacy Waste Analysis logs compute consumed food as (Cooked - Wasted). Beyond the Plate tracks unserved surplus batches separately; combined utilization is capped at 100% of prepared food to prevent double-counting.',
+  }
+}
+
+export function calculateSustainabilityMetrics({ wasteRecords = [], beyondMetrics = null }) {
   const totalCookedKg = +wasteRecords
     .reduce((sum, w) => sum + (Number(w.foodCookedKg) || 0), 0)
     .toFixed(1)
@@ -802,15 +942,29 @@ export function calculateSustainabilityMetrics({ wasteRecords = [] }) {
         ).toFixed(1)
       : 0
 
+  const surplusRescuedKg = +(beyondMetrics?.confirmedDonatedKg || 0).toFixed(1)
+  const discardedSurplusKg = +(beyondMetrics?.discardedSurplusKg || 0).toFixed(1)
+  const actualDiscardedKg = +(totalWastedKg + discardedSurplusKg).toFixed(1)
+
   const estimatedCo2SavedKg = +(
     estimatedFoodSavedKg * SUSTAINABILITY_ASSUMPTIONS.co2PerKgWaste
   ).toFixed(1)
   const estimatedWaterSavedLiters = Math.round(
     estimatedFoodSavedKg * SUSTAINABILITY_ASSUMPTIONS.waterLitersPerKgWaste
   )
+  const rescueCo2SavedKg = +(
+    surplusRescuedKg * SUSTAINABILITY_ASSUMPTIONS.co2PerKgWaste
+  ).toFixed(1)
+  const rescueWaterSavedLiters = Math.round(
+    surplusRescuedKg * SUSTAINABILITY_ASSUMPTIONS.waterLitersPerKgWaste
+  )
+
   const estimatedMealsEquivalent = Math.round(
     estimatedFoodSavedKg / SUSTAINABILITY_ASSUMPTIONS.avgMealWeightKg
   )
+  const estimatedSocialMealEquivalents =
+    beyondMetrics?.estimatedMealEquivalents ||
+    (surplusRescuedKg > 0 ? Math.round(surplusRescuedKg / AVG_MEAL_EQUIVALENT_KG) : 0)
 
   return {
     totalCookedKg,
@@ -822,7 +976,14 @@ export function calculateSustainabilityMetrics({ wasteRecords = [] }) {
     estimatedCo2SavedKg,
     estimatedWaterSavedLiters,
     estimatedMealsEquivalent,
-    hasData: wasteRecords.length > 0,
+    // Beyond the Plate sustainability breakdown (distinct from prevention)
+    surplusRescuedKg,
+    discardedSurplusKg,
+    actualDiscardedKg,
+    rescueCo2SavedKg,
+    rescueWaterSavedLiters,
+    estimatedSocialMealEquivalents,
+    hasData: wasteRecords.length > 0 || surplusRescuedKg > 0,
     assumptions: SUSTAINABILITY_ASSUMPTIONS,
   }
 }

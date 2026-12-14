@@ -1,0 +1,872 @@
+/* ─── Beyond the Plate Initiative Styles ──────────────────────────────────── */
+/* Uses PlateSync CSS variables for seamless Light & Dark theme support.      */
+
+.btp-page {
+  display: flex;
+  flex-direction: column;
+}
+
+.btp-container {
+  max-width: 1160px;
+  margin: 0 auto;
+  padding: 56px 24px;
+  width: 100%;
+}
+
+.btp-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11.5px;
+  font-weight: 800;
+  letter-spacing: 1.2px;
+  text-transform: uppercase;
+  color: var(--accent);
+  margin: 0 0 10px;
+}
+
+.btp-section-title {
+  margin: 0 0 10px;
+  font-size: clamp(24px, 3.2vw, 34px);
+  letter-spacing: -0.03em;
+  color: var(--text-primary);
+}
+
+.btp-section-sub {
+  margin: 0;
+  font-size: 15px;
+  color: var(--text-secondary);
+  max-width: 660px;
+  line-height: 1.65;
+}
+
+/* ── Hero Section ─────────────────────────────────────────────────────────── */
+.btp-hero {
+  background:
+    radial-gradient(ellipse at 80% 15%, rgba(19, 128, 82, 0.12) 0%, transparent 55%),
+    var(--bg-page);
+  border-bottom: 1px solid var(--border);
+}
+
+[data-theme="dark"] .btp-hero {
+  background:
+    radial-gradient(ellipse at 80% 15%, rgba(54, 184, 135, 0.12) 0%, transparent 55%),
+    var(--bg-page);
+}
+
+.btp-hero-grid {
+  display: grid;
+  grid-template-columns: 1.2fr 0.9fr;
+  gap: 36px;
+  align-items: center;
+}
+
+.btp-mission-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 13px;
+  border-radius: 999px;
+  background: var(--notice-bg);
+  color: var(--notice-text);
+  border: 1px solid var(--border);
+  font-size: 12px;
+  font-weight: 700;
+  margin-bottom: 16px;
+}
+
+.btp-hero-title {
+  margin: 0 0 14px;
+  font-size: clamp(32px, 4.5vw, 48px);
+  line-height: 1.1;
+  letter-spacing: -0.035em;
+  color: var(--text-primary);
+}
+
+.btp-hero-tagline {
+  font-size: 19px;
+  font-weight: 700;
+  color: var(--accent);
+  margin: 0 0 12px;
+}
+
+.btp-hero-desc {
+  margin: 0 0 24px;
+  font-size: 15.5px;
+  line-height: 1.7;
+  color: var(--text-secondary);
+  max-width: 560px;
+}
+
+.btp-hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.btp-hero-visual {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  padding: 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.05);
+}
+
+.btp-visual-badge-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.btp-visual-card {
+  background: var(--ham-bg);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.btp-visual-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 9px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(19, 128, 82, 0.14);
+  color: var(--accent);
+  font-size: 16px;
+}
+
+.btp-visual-icon.warm {
+  background: rgba(217, 119, 6, 0.14);
+  color: #d97706;
+}
+
+[data-theme="dark"] .btp-visual-icon.warm {
+  color: var(--accent-warm, #D9B879);
+}
+
+.btp-visual-card strong {
+  font-size: 14px;
+  color: var(--text-primary);
+}
+
+.btp-visual-card span {
+  font-size: 12px;
+  color: var(--text-secondary);
+  line-height: 1.45;
+}
+
+.btp-visual-footer {
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+  font-size: 12.5px;
+  color: var(--text-secondary);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* ── Mission & Dual Objectives ────────────────────────────────────────────── */
+.btp-band-alt {
+  background: var(--bg-card);
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+}
+
+.btp-pillars-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 18px;
+  margin-top: 28px;
+}
+
+.btp-pillar-card {
+  background: var(--bg-page);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.btp-pillar-card h3 {
+  margin: 0;
+  font-size: 20px;
+  color: var(--text-primary);
+}
+
+.btp-pillar-card p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.65;
+  color: var(--text-secondary);
+}
+
+/* ── 7-Step Workflow ──────────────────────────────────────────────────────── */
+.btp-workflow-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 14px;
+  margin-top: 28px;
+}
+
+.btp-step-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.btp-step-num {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--accent);
+  color: #ffffff;
+  font-size: 12.5px;
+  font-weight: 800;
+}
+
+.btp-step-card h4 {
+  margin: 4px 0 0;
+  font-size: 15px;
+  color: var(--text-primary);
+}
+
+.btp-step-card p {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--text-secondary);
+  line-height: 1.5;
+}
+
+/* ── Community Impact KPIs ────────────────────────────────────────────────── */
+.btp-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 13px;
+  margin-top: 24px;
+}
+
+.btp-kpi-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.btp-kpi-card small {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+}
+
+.btp-kpi-card strong {
+  font-size: 25px;
+  color: var(--accent);
+}
+
+.btp-kpi-card span {
+  font-size: 11.5px;
+  color: var(--text-secondary);
+}
+
+/* ── Donations & Partners Grid ────────────────────────────────────────────── */
+.btp-two-col {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+  align-items: start;
+}
+
+.btp-panel {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.btp-panel h3 {
+  margin: 0;
+  font-size: 19px;
+  color: var(--text-primary);
+}
+
+.btp-panel-sub {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.btp-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.btp-list-card {
+  padding: 14px;
+  border-radius: 10px;
+  background: var(--ham-bg);
+  border: 1px solid var(--border);
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.btp-list-card strong {
+  display: block;
+  font-size: 14px;
+  color: var(--text-primary);
+}
+
+.btp-list-card span {
+  display: block;
+  font-size: 12px;
+  color: var(--text-secondary);
+  margin-top: 2px;
+}
+
+.btp-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  background: rgba(19, 128, 82, 0.14);
+  color: var(--accent);
+  border: 1px solid rgba(19, 128, 82, 0.28);
+  white-space: nowrap;
+}
+
+.btp-badge.pending {
+  background: rgba(217, 119, 6, 0.14);
+  color: #b45309;
+  border-color: rgba(217, 119, 6, 0.35);
+}
+
+[data-theme="dark"] .btp-badge.pending {
+  color: var(--accent-warm, #D9B879);
+}
+
+.btp-empty {
+  padding: 28px 18px;
+  text-align: center;
+  border: 1px dashed var(--border);
+  border-radius: 10px;
+  color: var(--text-secondary);
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+/* ── Admin Donation Management Shell (Phase 1) ────────────────────────────── */
+.btp-admin-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 6px;
+  border-radius: 10px;
+  background: var(--ham-bg);
+  border: 1px solid var(--border);
+}
+
+.btp-admin-tab {
+  padding: 8px 13px;
+  border-radius: 7px;
+  border: 0;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+.btp-admin-tab.active {
+  background: var(--accent);
+  color: #ffffff;
+}
+
+.btp-phase-box {
+  padding: 22px;
+  border-radius: 12px;
+  background: var(--ham-bg);
+  border: 1px dashed var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.btp-phase-box h4 {
+  margin: 0;
+  font-size: 16px;
+  color: var(--text-primary);
+}
+
+.btp-phase-box p {
+  margin: 0;
+  font-size: 13.5px;
+  color: var(--text-secondary);
+  line-height: 1.55;
+}
+
+.btp-chart-box {
+  width: 100%;
+  height: 240px;
+}
+
+/* ── Responsive ───────────────────────────────────────────────────────────── */
+@media (max-width: 960px) {
+  .btp-hero-grid,
+  .btp-pillars-grid,
+  .btp-two-col {
+    grid-template-columns: 1fr;
+  }
+  .btp-kpi-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 640px) {
+  .btp-container {
+    padding: 38px 18px;
+  }
+  .btp-kpi-grid,
+  .btp-visual-badge-row {
+    grid-template-columns: 1fr;
+  }
+}
+
+
+/* ── Phase 2 Admin Forms, Tables, Filters & Modals ────────────────────────── */
+.btp-admin-workspace {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.btp-form-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+}
+
+.btp-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.btp-field.full {
+  grid-column: 1 / -1;
+}
+
+.btp-field.span2 {
+  grid-column: span 2;
+}
+
+.btp-field label {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.btp-input,
+.btp-select,
+.btp-textarea {
+  width: 100%;
+  padding: 9px 11px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--ham-bg);
+  color: var(--text-primary);
+  font-size: 13px;
+  font-family: inherit;
+}
+
+.btp-input:focus,
+.btp-select:focus,
+.btp-textarea:focus {
+  outline: none;
+  border-color: var(--accent);
+  background: var(--bg-card);
+}
+
+.btp-item-row {
+  display: grid;
+  grid-template-columns: 1.6fr 0.9fr 1fr 1.2fr auto;
+  gap: 8px;
+  align-items: center;
+  padding: 10px;
+  border-radius: 8px;
+  background: var(--ham-bg);
+  border: 1px solid var(--border);
+}
+
+.btp-safety-box {
+  padding: 16px;
+  border-radius: 10px;
+  background: var(--ham-bg);
+  border: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.btp-safety-box h4 {
+  margin: 0;
+  font-size: 15px;
+  color: var(--text-primary);
+}
+
+.btp-check-label {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-primary);
+  cursor: pointer;
+  line-height: 1.45;
+}
+
+.btp-check-label input {
+  margin-top: 2px;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+.btp-filter-bar {
+  display: grid;
+  grid-template-columns: 1.4fr 1fr 1fr 1fr 1fr;
+  gap: 10px;
+}
+
+.btp-table-wrap {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  overflow-x: auto;
+  background: var(--bg-card);
+}
+
+.btp-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+  min-width: 780px;
+}
+
+.btp-table th {
+  text-align: left;
+  padding: 11px 13px;
+  background: #176f4a;
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.btp-table td {
+  padding: 11px 13px;
+  border-bottom: 1px solid var(--border);
+  color: var(--text-secondary);
+  vertical-align: top;
+}
+
+.btp-table tr:last-child td {
+  border-bottom: none;
+}
+
+.btp-table td strong {
+  color: var(--text-primary);
+}
+
+.btp-subtext {
+  display: block;
+  font-size: 11.5px;
+  color: var(--text-secondary);
+  margin-top: 2px;
+}
+
+.btp-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 13px;
+  border-radius: 8px;
+  font-size: 12.5px;
+  font-weight: 700;
+  border: 1px solid transparent;
+  transition: all 0.15s;
+}
+
+.btp-btn-primary {
+  background: var(--accent);
+  color: #ffffff;
+}
+
+.btp-btn-primary:hover:not(:disabled) {
+  background: var(--accent-hover);
+}
+
+.btp-btn-secondary {
+  background: var(--ham-bg);
+  border-color: var(--border);
+  color: var(--text-primary);
+}
+
+.btp-btn-secondary:hover:not(:disabled) {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.btp-btn-danger {
+  background: #dc2626;
+  color: #ffffff;
+}
+
+.btp-btn-danger:hover:not(:disabled) {
+  background: #b91c1c;
+}
+
+.btp-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.btp-badge.danger {
+  background: rgba(220, 38, 38, 0.14);
+  color: #dc2626;
+  border-color: rgba(220, 38, 38, 0.35);
+}
+
+[data-theme="dark"] .btp-badge.danger {
+  color: #fca5a5;
+}
+
+.btp-badge.neutral {
+  background: var(--ham-bg);
+  color: var(--text-secondary);
+  border-color: var(--border);
+}
+
+.btp-error-banner {
+  padding: 10px 13px;
+  border-radius: 8px;
+  background: rgba(220, 38, 38, 0.1);
+  border: 1px solid rgba(220, 38, 38, 0.3);
+  color: #dc2626;
+  font-size: 12.5px;
+  font-weight: 600;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+[data-theme="dark"] .btp-error-banner {
+  color: #fca5a5;
+}
+
+.btp-modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.55);
+  backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1050;
+  padding: 20px;
+}
+
+.btp-modal {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  width: 100%;
+  max-width: 620px;
+  max-height: 90vh;
+  overflow-y: auto;
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.25);
+}
+
+.btp-modal.sm {
+  max-width: 460px;
+}
+
+.btp-modal-header {
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.btp-modal-header h3 {
+  margin: 0;
+  font-size: 17px;
+  color: var(--text-primary);
+}
+
+.btp-modal-body {
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.btp-modal-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+
+@media (max-width: 960px) {
+  .btp-form-grid,
+  .btp-filter-bar {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .btp-item-row {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+@media (max-width: 640px) {
+  .btp-form-grid,
+  .btp-filter-bar,
+  .btp-item-row {
+    grid-template-columns: 1fr;
+  }
+  .btp-field.span2 {
+    grid-column: span 1;
+  }
+}
+
+
+/* ── Leaflet Map Container & Legend (Phase 3) ─────────────────────────────── */
+.btp-map-wrap {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--bg-card);
+}
+
+.btp-map-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  padding: 10px 14px;
+  background: var(--ham-bg);
+  border-top: 1px solid var(--border);
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.btp-map-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.btp-dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+
+.btp-dot.campus {
+  background: #138052;
+}
+
+.btp-dot.verified {
+  background: #059669;
+}
+
+.btp-dot.osm {
+  background: #2563EB;
+}
+
+.btp-dot.demo {
+  background: #D97706;
+}
+
+/* ── Phase 4: Demo Mode, Overview Grid & Timeline ─────────────────────────── */
+.btp-demo-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 12px 16px;
+  border: 1px solid rgba(217, 119, 6, 0.35);
+  background: rgba(217, 119, 6, 0.08);
+  border-radius: 10px;
+}
+
+.btp-demo-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  background: rgba(217, 119, 6, 0.16);
+  color: #b45309;
+  border: 1px solid rgba(217, 119, 6, 0.35);
+}
+
+[data-theme="dark"] .btp-demo-pill {
+  color: #fbbf24;
+}
+
+.btp-toggle-group {
+  display: inline-flex;
+  gap: 6px;
+}
+
+.btp-two-col-grid {
+  display: grid;
+  grid-template-columns: 1.2fr 1fr;
+  gap: 16px;
+}
+
+.btp-chart-wrap {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 16px;
+  background: var(--bg-card);
+}
+
+@media (max-width: 900px) {
+  .btp-two-col-grid {
+    grid-template-columns: 1fr;
+  }
+}

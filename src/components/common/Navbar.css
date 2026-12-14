@@ -65,6 +65,34 @@
   font-weight: 700;
 }
 
+.navbar nav > a.nav-beyond-link {
+  display: inline-flex;
+  align-items: center;
+  padding: 7px 14px;
+  border-radius: 999px;
+  color: var(--accent);
+  background: rgba(19, 128, 82, 0.1);
+  border: 1px solid rgba(19, 128, 82, 0.26);
+  font-weight: 600;
+}
+
+.navbar nav > a.nav-beyond-link:hover,
+.navbar nav > a.nav-beyond-link.active {
+  background: rgba(19, 128, 82, 0.18);
+  border-color: var(--accent);
+  font-weight: 700;
+}
+
+[data-theme="dark"] .navbar nav > a.nav-beyond-link {
+  background: rgba(54, 184, 135, 0.12);
+  border-color: rgba(54, 184, 135, 0.32);
+}
+
+[data-theme="dark"] .navbar nav > a.nav-beyond-link:hover,
+[data-theme="dark"] .navbar nav > a.nav-beyond-link.active {
+  background: rgba(54, 184, 135, 0.22);
+}
+
 /* ─── Menu dropdown under navbar item ──────────────────────── */
 .nav-menu-item-wrap {
   position: relative;

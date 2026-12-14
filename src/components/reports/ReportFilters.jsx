@@ -14,6 +14,9 @@ import {
   SEVERITIES,
   STOCK_STATUS_FILTERS,
   TRANSACTION_TYPES,
+  PARTNER_CATEGORIES,
+  DONATION_LIFECYCLE_STATUSES,
+  getAllPartners,
 } from '../../utils/reportData'
 
 export default function ReportFilters({
@@ -232,6 +235,57 @@ export default function ReportFilters({
               <option value="All">All Priorities</option>
               {SEVERITIES.map(sev => (
                 <option key={sev} value={sev}>{sev}</option>
+              ))}
+            </select>
+          </div>
+        )}
+
+        {activeMeta.donationPartner && (
+          <div className="rep-field">
+            <label htmlFor="rep-donation-partner">Recipient Partner</label>
+            <select
+              id="rep-donation-partner"
+              className="rep-select"
+              value={config.partnerFilter}
+              onChange={e => updateField('partnerFilter', e.target.value)}
+            >
+              <option value="All">All Partners</option>
+              {getAllPartners(Boolean(config.includeDemoData)).map(p => (
+                <option key={p.id} value={p.id}>{p.name}</option>
+              ))}
+            </select>
+          </div>
+        )}
+
+        {activeMeta.partnerCategory && (
+          <div className="rep-field">
+            <label htmlFor="rep-partner-cat">Organization Category</label>
+            <select
+              id="rep-partner-cat"
+              className="rep-select"
+              value={config.partnerCategoryFilter}
+              onChange={e => updateField('partnerCategoryFilter', e.target.value)}
+            >
+              <option value="All">All Categories</option>
+              {PARTNER_CATEGORIES.map(cat => (
+                <option key={cat} value={cat}>{cat}</option>
+              ))}
+            </select>
+          </div>
+        )}
+
+        {activeMeta.donationStatus && (
+          <div className="rep-field">
+            <label htmlFor="rep-donation-status">Donation Status</label>
+            <select
+              id="rep-donation-status"
+              className="rep-select"
+              value={config.donationStatusFilter}
+              onChange={e => updateField('donationStatusFilter', e.target.value)}
+            >
+              <option value="All">All Statuses</option>
+              {DONATION_LIFECYCLE_STATUSES.map(st => (
+                <option key={st} value={st}>{st}</option>
               ))}
             </select>
           </div>

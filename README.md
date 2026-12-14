@@ -94,6 +94,7 @@ The root cause is a lack of advance headcounts and disconnected communication be
 | `/menu` | Full 7-day weekly schedule with date-specific overrides. | Public |
 | `/nutrition` | Dietary breakdown, macro filters (High Protein / High Fiber / Low Fat), and interactive allergen shields. | Public |
 | `/how-to-use` | Comprehensive interactive operational guide and FAQs for students and mess managers. | Public |
+| `/beyond-the-plate` | **Beyond the Plate**: Surplus food redistribution mission, community impact, partner showcase, and admin surplus/donation management. | Public (role-enhanced for Students & Admins) |
 | `/contact` | Mess administration contact form with campus office hours, phone, and inquiry dispatch. | Public |
 | `/login` | User authentication via Chitkara university email (`@chitkara.edu.in`). | Guest only (auto-redirects to `/dashboard` if logged in) |
 | `/signup` | Multi-role account registration with live password requirement validation. | Guest only (auto-redirects to `/dashboard` if logged in) |
@@ -146,6 +147,7 @@ PlateSync/
 │   │   │   └── ContactUs.css
 │   │   ├── home/                 # Landing page
 │   │   ├── dashboard/            # Student & Admin operational dashboard
+│   │   ├── beyondThePlate/       # Beyond the Plate surplus redistribution, discovery, lifecycle & impact
 │   │   ├── analytics/            # Advanced AnalyticsView & charts (Recharts)
 │   │   ├── inventory/            # Hybrid Inventory Management module
 │   │   ├── feedback/             # Student & Admin Meal Feedback & Ratings module
@@ -167,6 +169,10 @@ PlateSync/
 │       ├── analyticsStorage.js   # Analytics persistence, waste logs & sustainability calculations
 │       ├── inventoryStorage.js   # Inventory, stock transactions & meal consumption storage
 │       ├── feedbackStorage.js    # Attendance-gated meal feedback, 24h window & satisfaction metrics
+│       ├── donationStorage.js    # Surplus batches, safety assessments, multi-partner allocations & lifecycle
+│       ├── donationPartnerStorage.js # Donation partner directory, verification workflow & archiving
+│       ├── partnerDiscoveryService.js # OpenStreetMap Overpass discovery adapter, caching & Haversine distance
+│       ├── donationRecommendation.js # Rule-based eligibility filtering & weighted partner matching
 │       ├── reportData.js         # Read-only report aggregation, filtering & limitations
 │       ├── pdfExport.js          # Client-side A4 PDF generation (jsPDF + autoTable)
 │       ├── csvExport.js          # Native UTF-8 CSV export with formula-injection protection
@@ -220,6 +226,45 @@ PlateSync/
 | **🍛 Lunch** | 12:30 PM – 02:30 PM | **11:45 AM – 12:30 PM** |
 | **☕ Snacks** | 05:00 PM – 06:30 PM | **04:15 PM – 05:00 PM** |
 | **🍲 Dinner** | 07:30 PM – 09:30 PM | **06:45 PM – 07:30 PM** |
+
+---
+
+## 🤝 Beyond the Plate (*Plan Better. Waste Less. Share More.*)
+
+> **"Good food deserves a second chance."**
+
+**Beyond the Plate** is PlateSync's second core pillar. While smart pre-booking and demand forecasting reduce unnecessary cooking, **Beyond the Plate** provides a structured, safety-first workflow to redistribute safe, unserved surplus food to eligible community partners (NGOs, food banks, orphanages, old age homes, community kitchens, and homeless shelters).
+
+### Route & Role-Based Experiences (`/beyond-the-plate`)
+- **Public / Guest View**: Mission overview, 7-step workflow, measured Community Impact KPIs, public partner showcase (without private contact details), and recent confirmed contributions.
+- **Student View**: All public content plus weekly/monthly Community Impact trends, meal-wise contribution summaries, detailed public-safe completed donation history, and responsible booking awareness (linked from *My Impact* without adding a Student Dashboard tab).
+- **Admin View**: Embedded **Donation Management** workspace inside `/beyond-the-plate` with 6 sub-sections (*Overview*, *Register Surplus*, *Active Donations*, *Donation Partners*, *Discover Nearby*, *Donation History*) — kept outside the main Admin Dashboard tabs.
+
+### Core Workflow & Architecture
+1. **Surplus Registration & Mandatory Food Safety Assessment** (`donationStorage.js`):
+   - Staff record measured surplus items (kg), preparation/assessment times, storage conditions, packaging, dietary classification, allergens, and a staff-determined `safeUseDeadline`.
+   - Enforces confirmation that food was **never served to consumers** (plate waste is never eligible). Records staff assessments without claiming independent regulatory certification.
+2. **Donation Partner Management & Verification** (`donationPartnerStorage.js`):
+   - Tracks organization categories, capacity (kg), pickup/delivery support, dietary/allergen constraints, and explicit verification states (`Potential Partner`, `Verification Pending`, `Verified`, `Temporarily Unavailable`, `Archived`) requiring contact, cooked-food acceptance, and handling confirmations.
+3. **Hybrid Partner Discovery** (`partnerDiscoveryService.js` + Leaflet):
+   - Combines the registered partner directory with an OpenStreetMap Overpass API discovery adapter (`Discover Nearby`) around a configurable campus location and radius (2 / 5 / 10 / 20 km), using Haversine straight-line distance (labelled approximate) and duplicate-import prevention. Discovered organizations always enter as unverified `Potential Partner` records.
+4. **Rule-Based Partner Recommendation & Multi-Partner Allocation** (`donationRecommendation.js`):
+   - Applies mandatory safety/eligibility exclusions first (verified status, availability, food category, dietary restrictions, safe-use window, capacity, pickup/delivery feasibility), then ranks eligible partners using configurable weights (**Distance 30%**, **Capacity 25%**, **Pickup/Delivery 20%**, **Past Donations 15%**, **Availability 10%**) and suggests multi-partner splits.
+5. **Validated Donation Lifecycle & Quantity Reconciliation**:
+   - Enforces `VALID_DONATION_TRANSITIONS` across `Awaiting Acceptance`, `Accepted`, `Partially Accepted`, `Ready for Pickup`, `In Transit`, `Delivered`, `Rejected`, `Cancelled`, and `Expired`.
+   - Supports partial acceptance and partial delivery with item-level reconciliation; expired or unsuitable quantities move to `discardedKg` and are never returned to available stock.
+6. **Community Impact & Demo Mode**:
+   - Estimates meal equivalents at **`0.4 kg` per meal equivalent** (explicitly labelled as an estimate, never "verified people fed").
+   - Includes a persistent, toggleable **Demo Mode** (enabled by default on first use) with clearly labelled `source: 'demo'` records logically separated from operational records.
+7. **Analytics, Reports & Notifications Integration**:
+   - **Advanced Analytics & Sustainability** (`analyticsStorage.js`, `AnalyticsView.jsx`): Reconciles prepared, mess-consumed, registered surplus, confirmed donated, pending, and discarded food without double-counting legacy `cooked - wasted` consumption logs.
+   - **Reports Center** (`reportData.js`): Adds the **Beyond the Plate Report** (PDF/CSV with partner, category, status, meal, date, and demo filters) and a summarized Beyond the Plate section in the **Comprehensive Mess Operations Report**.
+   - **Notification Center** (`NotificationContext.jsx`): Evaluates deduplicated alerts while the app is active or reopened (awaiting allocation, pending acceptance, near-deadline, expired, delivery confirmed, and student community milestones).
+
+### Storage Keys, Dependencies & Limitations
+- **Dependencies**: `leaflet` (interactive discovery map), `recharts`, `jspdf`, `jspdf-autotable`, `html2canvas`.
+- **Storage Keys**: `plateSyncSurplusBatches`, `plateSyncSafetyAssessments`, `plateSyncDonationPartners`, `plateSyncDonationAllocations`, `plateSyncDonationRecords`, `plateSyncDonationDemoPrefs`, `plateSyncCampusLocation`.
+- **Current Limitations & Future Backend Requirements**: Because PlateSync runs entirely in browser `localStorage`, role checks are UI-level only (not secure server authorization), records are not synchronized across devices, deliveries are admin-recorded rather than independently verified by recipients, and background push notifications are not supported. Production deployment requires a backend API, database-backed transactions, server-enforced RBAC, independent partner acknowledgement tokens, and regulatory food-safety compliance review.
 
 ---
 
