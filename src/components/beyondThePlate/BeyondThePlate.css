@@ -711,6 +711,7 @@
   width: 100%;
   max-width: 620px;
   max-height: 90vh;
+  max-height: 90dvh;
   overflow-y: auto;
   box-shadow: 0 18px 48px rgba(0, 0, 0, 0.25);
 }
@@ -758,7 +759,29 @@
   }
 }
 
+.btp-map-canvas {
+  width: 100%;
+  height: clamp(230px, 42dvh, 340px);
+}
+
 @media (max-width: 640px) {
+  .btp-panel {
+    padding: 16px 14px;
+  }
+  .btp-btn,
+  .btp-admin-tab {
+    min-height: 44px;
+  }
+  .btp-hero-actions a,
+  .btp-hero-actions button {
+    width: 100%;
+    justify-content: center;
+  }
+  .btp-table-wrap {
+    max-width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
   .btp-form-grid,
   .btp-filter-bar,
   .btp-item-row {

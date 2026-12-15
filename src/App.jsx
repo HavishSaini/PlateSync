@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { Suspense, lazy, useEffect, useState } from 'react'
 import { Routes, Route, Navigate, useNavigate } from 'react-router-dom'
 import { useSelector } from 'react-redux'
 import './App.css'
@@ -7,19 +7,20 @@ import Footer from './components/common/Footer'
 import Home from './components/home/Home'
 import SignupPage from './components/signup/SignupPage'
 import Login from './components/login/Login'
-import Dashboard from './components/dashboard/Dashboard'
-import Menu from './components/menu/Menu'
-import NutritionView from './components/nutrition/NutritionView'
-import NotificationCenter from './components/notifications/NotificationCenter'
 import ToastContainer from './components/notifications/ToastContainer'
-import HowToUse from './components/common/HowToUse'
-import ContactUs from './components/common/ContactUs'
-import BeyondThePlatePage from './components/beyondThePlate/BeyondThePlatePage'
 import { NotificationProvider } from './context/NotificationContext'
 import { ToastProvider } from './context/ToastContext'
 
 import ProtectedRoute from './components/common/ProtectedRoute'
-import AIAssistantLauncher from './components/ai/assistant/AIAssistantLauncher'
+
+const Dashboard = lazy(() => import('./components/dashboard/Dashboard'))
+const Menu = lazy(() => import('./components/menu/Menu'))
+const NutritionView = lazy(() => import('./components/nutrition/NutritionView'))
+const NotificationCenter = lazy(() => import('./components/notifications/NotificationCenter'))
+const HowToUse = lazy(() => import('./components/common/HowToUse'))
+const ContactUs = lazy(() => import('./components/common/ContactUs'))
+const BeyondThePlatePage = lazy(() => import('./components/beyondThePlate/BeyondThePlatePage'))
+const AIAssistantLauncher = lazy(() => import('./components/ai/assistant/AIAssistantLauncher'))
 
 export default function App() {
   const navigate = useNavigate()
@@ -43,7 +44,8 @@ export default function App() {
             toggleDark={toggleDark}
           />
           <main>
-            <Routes>
+            <Suspense fallback={<div className="page-container">Loading...</div>}>
+              <Routes>
               {/* Public Pages */}
               <Route path="/" element={<Home />} />
               <Route path="/menu" element={<Menu onNavigate={(dest) => navigate(`/${dest === 'home' ? '' : dest}`)} />} />
@@ -89,12 +91,15 @@ export default function App() {
               {/* 404 Catch-All Fallback */}
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
+            </Suspense>
           </main>
           <Footer onNavigate={(dest) => navigate(`/${dest === 'home' ? '' : dest}`)} />
           {/* Global toast container — renders on top of everything */}
           <ToastContainer />
           {/* Admin-only floating PlateSync AI Assistant */}
-          <AIAssistantLauncher key={user?.email || 'guest'} user={user} />
+          <Suspense fallback={null}>
+            <AIAssistantLauncher key={user?.email || 'guest'} user={user} />
+          </Suspense>
         </div>
       </NotificationProvider>
     </ToastProvider>

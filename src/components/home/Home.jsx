@@ -415,7 +415,7 @@ export default function Home({ onGetStarted }) {
             {menuCards.map((card) => (
               <article className="home-meal-card" key={card.id}>
                 <div className="meal-card-img-wrap">
-                  <img src={card.image} alt={card.name} className="meal-card-img" />
+                  <img src={card.image} alt={card.name} className="meal-card-img" loading="lazy" decoding="async" />
                 </div>
 
                 <div className="meal-card-content">
@@ -766,7 +766,7 @@ export default function Home({ onGetStarted }) {
             {/* Right: Testimonial Card */}
             <div className="impact-testimonial-card">
               <div className="testimonial-header">
-                <img src={studentAvatarImg} alt="Aditi Sharma" className="testimonial-avatar" />
+                <img src={studentAvatarImg} alt="Aditi Sharma" className="testimonial-avatar" loading="lazy" decoding="async" />
                 <div>
                   <h5 className="testimonial-author">Aditi Sharma</h5>
                   <span className="testimonial-sub">Hostel Student</span>

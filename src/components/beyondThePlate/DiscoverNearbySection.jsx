@@ -60,7 +60,20 @@ export default function DiscoverNearbySection({ user, partners = [], onChanged }
     mapInstanceRef.current = map
     layerGroupRef.current = group
 
+    // Ensure Leaflet recalculates dimensions when container resizes or orientation changes
+    let observer = null
+    if (typeof ResizeObserver !== 'undefined' && mapContainerRef.current) {
+      observer = new ResizeObserver(() => {
+        map.invalidateSize()
+      })
+      observer.observe(mapContainerRef.current)
+    }
+
+    const initTimer = setTimeout(() => map.invalidateSize(), 150)
+
     return () => {
+      clearTimeout(initTimer)
+      observer?.disconnect()
       map.remove()
       mapInstanceRef.current = null
       layerGroupRef.current = null
@@ -337,7 +350,7 @@ export default function DiscoverNearbySection({ user, partners = [], onChanged }
 
       {/* Interactive Leaflet Map */}
       <div className="btp-map-wrap">
-        <div ref={mapContainerRef} style={{ width: '100%', height: 320 }} />
+        <div ref={mapContainerRef} className="btp-map-canvas" />
         <div className="btp-map-legend">
           <span>
             <i className="btp-dot campus" /> Campus Origin ({campus.radiusKm} km radius)

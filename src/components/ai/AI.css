@@ -420,6 +420,33 @@
   }
 }
 
+.ai-panel,
+.ai-card,
+.ai-kpi-box,
+.ai-summary-box,
+.ai-list-box {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+
+@media (max-width: 640px) {
+  .ai-panel {
+    padding: 14px;
+  }
+  .ai-close-btn {
+    width: 44px;
+    height: 44px;
+  }
+  .ai-btn {
+    min-height: 44px;
+  }
+  .ai-table-wrap {
+    max-width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+}
+
 @media (max-width: 560px) {
   .ai-kpi-grid {
     grid-template-columns: 1fr;

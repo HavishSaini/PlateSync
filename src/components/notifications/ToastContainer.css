@@ -1,15 +1,24 @@
 /* ─── Toast Container ──────────────────────────────────────── */
 .toast-container {
   position: fixed;
-  bottom: 24px;
+  bottom: 84px;
   right: 24px;
-  z-index: 9999;
+  z-index: 1250;
   display: flex;
   flex-direction: column;
   gap: 10px;
   max-width: 360px;
   width: calc(100vw - 48px);
   pointer-events: none;
+}
+
+@media (max-width: 768px) {
+  .toast-container {
+    top: 82px;
+    bottom: auto;
+    right: 14px;
+    width: calc(100vw - 28px);
+  }
 }
 
 .toast {

@@ -468,6 +468,17 @@
 }
 
 @media (max-width: 640px) {
+  .fb-card {
+    padding: 14px;
+  }
+  .fb-table-wrap {
+    max-width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  .fb-chart-box {
+    height: 220px;
+  }
   .fb-kpi-grid,
   .fb-filter-grid {
     grid-template-columns: 1fr;

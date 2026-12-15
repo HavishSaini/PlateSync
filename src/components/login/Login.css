@@ -189,5 +189,7 @@
 .login-link-btn:hover { text-decoration: underline; }
 
 @media (max-width: 480px) {
-  .login-card { padding: 36px 22px 32px; }
+  .login-page { padding: 20px 14px; min-height: calc(100dvh - 64px); }
+  .login-card { padding: 28px 18px 24px; border-radius: 16px; }
+  .login-submit { min-height: 44px; }
 }

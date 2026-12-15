@@ -994,7 +994,7 @@ export default function AnalyticsView({ user }) {
           </div>
         </div>
 
-        <div className="analytics-highlight-row" style={{ gridTemplateColumns: 'repeat(4, 1fr)' }}>
+        <div className="analytics-highlight-row cols-4">
           <div className="analytics-highlight-pill">
             <small>TOTAL PREPARED / MESS CONSUMED</small>
             <strong>{beyondMetrics.totalPreparedKg} / {beyondMetrics.messConsumedKg} kg</strong>
@@ -1096,7 +1096,7 @@ export default function AnalyticsView({ user }) {
           </div>
         ) : (
           <>
-            <div className="analytics-highlight-row" style={{ gridTemplateColumns: 'repeat(4, 1fr)' }}>
+            <div className="analytics-highlight-row cols-4">
               <div className="analytics-highlight-pill">
                 <small>OVERALL SATISFACTION</small>
                 <strong>{feedbackMetrics.avg.overallAvg} / 5</strong>

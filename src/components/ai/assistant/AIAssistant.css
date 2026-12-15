@@ -276,17 +276,31 @@
   gap: 8px;
 }
 
+@media (max-width: 768px) {
+  .aia-textarea {
+    font-size: 16px;
+  }
+}
+
 @media (max-width: 600px) {
   .aia-drawer:not(.minimized) {
     right: 0;
     bottom: 0;
     width: 100vw;
     height: 100vh;
+    height: 100dvh;
+    max-height: 100dvh;
     border-radius: 0;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  .aia-icon-btn {
+    width: 38px;
+    height: 38px;
   }
   .aia-launcher-btn {
-    right: 14px;
-    bottom: 14px;
+    right: calc(14px + env(safe-area-inset-right));
+    bottom: calc(14px + env(safe-area-inset-bottom));
+    min-height: 44px;
     padding: 10px 15px;
   }
 }

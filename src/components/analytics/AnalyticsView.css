@@ -500,10 +500,23 @@
   border-color: #dc2626;
 }
 
+.analytics-highlight-row.cols-4 {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.analytics-table-wrap {
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
 /* ── Responsive ───────────────────────────────────────────────────────────── */
 @media (max-width: 960px) {
   .analytics-two-col {
     grid-template-columns: 1fr;
+  }
+  .analytics-highlight-row.cols-4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .waste-form-grid {
     grid-template-columns: repeat(2, 1fr);
@@ -511,12 +524,25 @@
 }
 
 @media (max-width: 700px) {
+  .analytics-toolbar {
+    padding: 14px;
+  }
+  .analytics-card {
+    padding: 14px;
+  }
+  .analytics-range-btn {
+    min-height: 40px;
+  }
   .analytics-kpi-grid {
     grid-template-columns: 1fr;
   }
   .analytics-highlight-row,
+  .analytics-highlight-row.cols-4,
   .sustainability-impact-grid,
   .waste-form-grid {
     grid-template-columns: 1fr;
+  }
+  .analytics-chart-box {
+    height: 240px !important;
   }
 }

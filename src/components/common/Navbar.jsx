@@ -12,7 +12,10 @@ import {
   faEnvelope,
   faSun,
   faMoon,
-  faHandHoldingHeart
+  faHandHoldingHeart,
+  faHouse,
+  faXmark,
+  faGaugeHigh,
 } from '@fortawesome/free-solid-svg-icons'
 import { useNotifications } from '../../context/NotificationContext'
 import { logout as logoutAction } from '../../store/slices/authSlice'
@@ -26,11 +29,28 @@ export default function Navbar({ darkMode, toggleDark }) {
   const [menuOpen, setMenuOpen] = useState(false)
   const menuRef = useRef(null)
 
+  const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false)
+
   const [menuSubOpen, setMenuSubOpen] = useState(false)
   const [menuSubHover, setMenuSubHover] = useState(false)
   const menuDropdownRef = useRef(null)
 
   const { unreadCount } = useNotifications()
+
+  // Lock background scroll & handle Escape when mobile drawer is open
+  useEffect(() => {
+    if (!mobileDrawerOpen) return undefined
+    const prevOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') setMobileDrawerOpen(false)
+    }
+    document.addEventListener('keydown', onKeyDown)
+    return () => {
+      document.body.style.overflow = prevOverflow
+      document.removeEventListener('keydown', onKeyDown)
+    }
+  }, [mobileDrawerOpen])
 
   // Close dropdowns when clicking outside
   useEffect(() => {
@@ -49,17 +69,68 @@ export default function Navbar({ darkMode, toggleDark }) {
   const isMenuSubVisible = menuSubOpen || menuSubHover
 
   const handleLogout = () => {
+    setMobileDrawerOpen(false)
     dispatch(logoutAction())
     navigate('/')
   }
 
   return (
     <header className="navbar">
-      <Link to="/" className="logo" aria-label="Go to PlateSync home">
+      <Link
+        to="/"
+        className="logo"
+        aria-label="Go to PlateSync home"
+        onClick={() => setMobileDrawerOpen(false)}
+      >
         <span>P</span>PlateSync
       </Link>
 
-      <nav aria-label="Main navigation">
+      {/* Mobile compact actions (<= 920px) */}
+      <div className="mobile-nav-controls">
+        {user && (
+          <NavLink
+            to="/notifications"
+            className={({ isActive }) => `nav-bell-btn mobile-nav-icon-btn${isActive ? ' nav-bell-active' : ''}`}
+            aria-label={`Notifications${unreadCount > 0 ? ` — ${unreadCount} unread` : ''}`}
+            title="Notification Center"
+            onClick={() => setMobileDrawerOpen(false)}
+          >
+            <span className="nav-bell-icon" aria-hidden="true">
+              <FontAwesomeIcon icon={faBell} />
+            </span>
+            {unreadCount > 0 && (
+              <span className="nav-bell-badge" aria-hidden="true">
+                {unreadCount > 99 ? '99+' : unreadCount}
+              </span>
+            )}
+          </NavLink>
+        )}
+
+        <button
+          type="button"
+          className="mobile-nav-icon-btn"
+          onClick={toggleDark}
+          aria-label={darkMode ? 'Switch to light mode' : 'Switch to dark mode'}
+          title={darkMode ? 'Light Mode' : 'Dark Mode'}
+        >
+          <FontAwesomeIcon icon={darkMode ? faSun : faMoon} />
+        </button>
+
+        <button
+          type="button"
+          className={`hamburger-btn mobile-drawer-toggle${mobileDrawerOpen ? ' open' : ''}`}
+          onClick={() => setMobileDrawerOpen(prev => !prev)}
+          aria-label={mobileDrawerOpen ? 'Close navigation menu' : 'Open navigation menu'}
+          aria-expanded={mobileDrawerOpen}
+        >
+          <span />
+          <span />
+          <span />
+        </button>
+      </div>
+
+      {/* Desktop navigation (> 920px) */}
+      <nav className="desktop-nav" aria-label="Main navigation">
         <NavLink
           to="/"
           className={({ isActive }) => isActive ? 'active' : ''}
@@ -292,6 +363,169 @@ export default function Navbar({ darkMode, toggleDark }) {
           )}
         </div>
       </nav>
+
+      {/* Mobile slide-over navigation drawer (<= 920px) */}
+      {mobileDrawerOpen && (
+        <div
+          className="mobile-nav-backdrop"
+          onClick={() => setMobileDrawerOpen(false)}
+          aria-hidden="true"
+        />
+      )}
+      {mobileDrawerOpen && (
+        <aside
+          className="mobile-nav-drawer"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Mobile Navigation"
+        >
+          <div className="mobile-drawer-head">
+            <Link
+              to="/"
+              className="logo"
+              onClick={() => setMobileDrawerOpen(false)}
+            >
+              <span>P</span>PlateSync
+            </Link>
+            <button
+              type="button"
+              className="mobile-drawer-close"
+              onClick={() => setMobileDrawerOpen(false)}
+              aria-label="Close navigation menu"
+            >
+              <FontAwesomeIcon icon={faXmark} />
+            </button>
+          </div>
+
+          {user ? (
+            <div className="mobile-drawer-user">
+              <strong>{user.fullName || user.email}</strong>
+              <span className="nav-user-role">{user.role}</span>
+            </div>
+          ) : (
+            <div className="mobile-drawer-auth">
+              <Link
+                to="/login"
+                className="nav-login-btn"
+                onClick={() => setMobileDrawerOpen(false)}
+              >
+                Login
+              </Link>
+              <Link
+                to="/signup"
+                className="nav-signup-btn"
+                onClick={() => setMobileDrawerOpen(false)}
+              >
+                Sign Up
+              </Link>
+            </div>
+          )}
+
+          <div className="mobile-drawer-links">
+            <NavLink
+              to="/"
+              end
+              className={({ isActive }) => `mobile-drawer-link${isActive ? ' active' : ''}`}
+              onClick={() => setMobileDrawerOpen(false)}
+            >
+              <FontAwesomeIcon icon={faHouse} />
+              <span>Home</span>
+            </NavLink>
+
+            {user && (
+              <NavLink
+                to="/dashboard"
+                className={({ isActive }) => `mobile-drawer-link${isActive ? ' active' : ''}`}
+                onClick={() => setMobileDrawerOpen(false)}
+              >
+                <FontAwesomeIcon icon={faGaugeHigh} />
+                <span>My Dashboard</span>
+              </NavLink>
+            )}
+
+            <NavLink
+              to="/menu"
+              className={({ isActive }) => `mobile-drawer-link${isActive ? ' active' : ''}`}
+              onClick={() => setMobileDrawerOpen(false)}
+            >
+              <FontAwesomeIcon icon={faCalendarDays} />
+              <span>Weekly Mess Menu</span>
+            </NavLink>
+
+            <NavLink
+              to="/nutrition"
+              className={({ isActive }) => `mobile-drawer-link${isActive ? ' active' : ''}`}
+              onClick={() => setMobileDrawerOpen(false)}
+            >
+              <FontAwesomeIcon icon={faChartPie} />
+              <span>Nutrition &amp; Allergens</span>
+            </NavLink>
+
+            <NavLink
+              to="/beyond-the-plate"
+              className={({ isActive }) => `mobile-drawer-link beyond${isActive ? ' active' : ''}`}
+              onClick={() => setMobileDrawerOpen(false)}
+            >
+              <FontAwesomeIcon icon={faHandHoldingHeart} />
+              <span>Beyond the Plate</span>
+            </NavLink>
+
+            <NavLink
+              to="/how-to-use"
+              className={({ isActive }) => `mobile-drawer-link${isActive ? ' active' : ''}`}
+              onClick={() => setMobileDrawerOpen(false)}
+            >
+              <FontAwesomeIcon icon={faBookOpen} />
+              <span>How to Use</span>
+            </NavLink>
+
+            <NavLink
+              to="/contact"
+              className={({ isActive }) => `mobile-drawer-link${isActive ? ' active' : ''}`}
+              onClick={() => setMobileDrawerOpen(false)}
+            >
+              <FontAwesomeIcon icon={faEnvelope} />
+              <span>Contact Us</span>
+            </NavLink>
+
+            {user && (
+              <NavLink
+                to="/notifications"
+                className={({ isActive }) => `mobile-drawer-link${isActive ? ' active' : ''}`}
+                onClick={() => setMobileDrawerOpen(false)}
+              >
+                <FontAwesomeIcon icon={faBell} />
+                <span>Notifications{unreadCount > 0 ? ` (${unreadCount})` : ''}</span>
+              </NavLink>
+            )}
+          </div>
+
+          <div className="mobile-drawer-footer">
+            <button
+              type="button"
+              className="dark-toggle"
+              onClick={toggleDark}
+            >
+              <span className="toggle-icon">
+                <FontAwesomeIcon icon={darkMode ? faSun : faMoon} />
+              </span>
+              <span>{darkMode ? 'Light Mode' : 'Dark Mode'}</span>
+              <span className={`toggle-pill${darkMode ? ' on' : ''}`} />
+            </button>
+
+            {user && (
+              <button
+                type="button"
+                className="mobile-drawer-logout"
+                onClick={handleLogout}
+              >
+                <FontAwesomeIcon icon={faRightFromBracket} />
+                <span>Log out</span>
+              </button>
+            )}
+          </div>
+        </aside>
+      )}
     </header>
   )
 }

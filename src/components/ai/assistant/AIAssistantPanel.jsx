@@ -67,6 +67,16 @@ export default function AIAssistantPanel({ user, onClose }) {
     }
   }, [])
 
+  // Lock background page scroll on mobile full-screen assistant drawer
+  useEffect(() => {
+    if (minimized || typeof window === 'undefined' || window.innerWidth > 600) return undefined
+    const prev = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => {
+      document.body.style.overflow = prev
+    }
+  }, [minimized])
+
   const scrollToBottom = () => {
     const el = scrollWrapRef.current
     if (!el) return

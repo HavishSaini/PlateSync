@@ -58,6 +58,9 @@ import {
   faMugHot,
   faMoon,
   faUtensils,
+  faBars,
+  faChevronDown,
+  faXmark,
 } from '@fortawesome/free-solid-svg-icons'
 import './Dashboard.css'
 
@@ -101,6 +104,7 @@ function todayBookingKey(user, mealId, action) {
 export default function Dashboard({ user, onHome, onLogout: _onLogout }) {
   const [bookingTick, setBookingTick] = useState(0)
   const [activeTab, setActiveTab] = useState(user?.role === 'admin' ? 'Live demand' : 'Today\u2019s meals')
+  const [mobileNavOpen, setMobileNavOpen] = useState(false)
   const [message, setMessage] = useState('')
   const [currentTime, setCurrentTime] = useState(new Date())
   const [todayMeals, setTodayMeals] = useState(() => getMealsForToday(new Date()))
@@ -279,12 +283,52 @@ export default function Dashboard({ user, onHome, onLogout: _onLogout }) {
           <span>{user.hostel}{user.role === 'admin' ? ` · Staff: ${user.staffId}` : ` · Room ${user.room}`}</span>
         </div>
       </div>
-      <div className="dashboard-tabs" role="tablist">
+      <div className="dashboard-tabs" role="tablist" aria-label="Dashboard sections">
         {tabs.map(tab => (
           <button key={tab} onClick={() => setActiveTab(tab)} className={activeTab === tab ? 'selected' : ''}>
             {tab}
           </button>
         ))}
+      </div>
+
+      {/* Collapsible Mobile Dashboard Section Switcher (<= 768px) */}
+      <div className="mobile-dash-nav">
+        <button
+          type="button"
+          className="mobile-dash-trigger"
+          onClick={() => setMobileNavOpen(o => !o)}
+          aria-expanded={mobileNavOpen}
+          aria-controls="mobile-dash-drawer"
+        >
+          <span className="mobile-dash-current">
+            <FontAwesomeIcon icon={faBars} />
+            <span>
+              <small>{user.role === 'admin' ? 'Admin Section' : 'Student Section'}</small>
+              <strong>{activeTab}</strong>
+            </span>
+          </span>
+          <FontAwesomeIcon icon={mobileNavOpen ? faXmark : faChevronDown} />
+        </button>
+
+        {mobileNavOpen && (
+          <div id="mobile-dash-drawer" className="mobile-dash-drawer" role="tablist" aria-label="Mobile dashboard sections">
+            {tabs.map(tab => (
+              <button
+                key={tab}
+                type="button"
+                role="tab"
+                aria-selected={activeTab === tab}
+                className={activeTab === tab ? 'selected' : ''}
+                onClick={() => {
+                  setActiveTab(tab)
+                  setMobileNavOpen(false)
+                }}
+              >
+                {tab}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
       {user.role === 'admin'
         ? <AdminView activeTab={activeTab} user={user} currentTime={currentTime} />
@@ -731,7 +775,7 @@ function DishEditModal({ dish, onClose, onSave }) {
 
         <form onSubmit={handleSubmit} className="dish-modal-body">
           {/* Serving Size & Category */}
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+          <div className="dish-form-two-col">
             <div className="dish-form-field">
               <label htmlFor="dish-category">Meal Category</label>
               <select

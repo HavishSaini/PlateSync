@@ -612,4 +612,6 @@
   .ir-admin-row { grid-template-columns: 1fr; }
   .ir-admin-row-badges { justify-content: flex-start; }
   .ir-topbar { flex-direction: column; align-items: flex-start; }
+  .ir-admin-update-actions { flex-wrap: wrap; }
+  .ir-admin-update-actions button { min-height: 44px; flex: 1; }
 }

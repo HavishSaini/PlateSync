@@ -622,6 +622,7 @@
   width: 100%;
   max-width: 580px;
   max-height: 90vh;
+  max-height: 90dvh;
   overflow-y: auto;
   box-shadow: 0 18px 48px rgba(0, 0, 0, 0.25);
 }
@@ -838,6 +839,24 @@
 }
 
 @media (max-width: 640px) {
+  .inv-toolbar,
+  .inv-card {
+    padding: 14px;
+  }
+  .inv-btn,
+  .inv-subtab-btn,
+  .inv-alert-pill-btn {
+    min-height: 44px;
+  }
+  .inv-icon-btn {
+    min-width: 40px;
+    min-height: 40px;
+  }
+  .inv-table-wrap {
+    max-width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
   .inv-kpi-grid,
   .inv-filter-bar,
   .inv-filter-bar.history,
